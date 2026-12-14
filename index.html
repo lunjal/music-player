@@ -3,453 +3,507 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Serial Music Player</title>
+  <title>Folders Music Player</title>
   <style>
     :root {
       --bg: #0f1115;
-      --card: #181b22;
-      --accent: #4f8cff;
-      --accent-hover: #3b76e8;
+      --surface: #181b22;
+      --surface-2: #222733;
       --text: #f3f5f8;
       --muted: #9aa3b2;
-      --border: #2a2f3a;
+      --accent: #f5b700;
+      --border: #2b3140;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
 
     body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
+      padding-bottom: 92px;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15, 17, 21, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
       display: flex;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .player {
-      width: 100%;
-      max-width: 480px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      align-self: flex-start;
-    }
-
-    .header h1 {
-      font-size: 1.25rem;
-      font-weight: 600;
-    }
-
-    .header p {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .folder-box {
-      display: flex;
-      gap: 10px;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
-    .pick-btn {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 12px 16px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      flex: 1;
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
-    .pick-btn:hover {
-      background: var(--accent-hover);
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
     }
 
-    .now-playing {
-      background: #12151b;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-    }
-
-    .track-title {
-      font-size: 1rem;
-      font-weight: 600;
-      word-break: break-word;
-    }
-
-    .track-meta {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .controls {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-
-    .ctrl-btn {
-      background: #232833;
+    .btn {
+      background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px 6px;
+      padding: 8px 13px;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .ctrl-btn:hover:not(:disabled) {
-      background: #2d3341;
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
     }
 
-    .ctrl-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+    .btn:active {
+      transform: scale(0.98);
     }
 
-    .progress-wrap {
+    .container {
+      padding: 14px 16px;
+    }
+
+    .subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .folder-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 10px;
     }
 
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .time-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .playlist-header {
-      font-size: 0.85rem;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .playlist {
-      list-style: none;
-      max-height: 260px;
-      overflow-y: auto;
+    .folder-card {
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      background: #12151b;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
     }
 
-    .playlist li {
-      padding: 10px 12px;
-      font-size: 0.88rem;
-      border-bottom: 1px solid #1e232d;
+    .folder-name {
+      font-weight: 600;
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    .folder-meta {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 3px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.track-row {
       cursor: pointer;
+    }
+
+    tr.track-row.active {
+      background: rgba(245, 183, 0, 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .empty {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .mini-player {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .now-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .now-title {
+      font-size: 0.92rem;
+      font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .playlist li:last-child {
-      border-bottom: none;
+    .now-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .playlist li:hover {
-      background: #1a1f29;
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .playlist li.active {
-      background: rgba(79, 140, 255, 0.18);
-      color: #8ab4ff;
-      font-weight: 600;
+    .hidden {
+      display: none !important;
     }
   </style>
 </head>
 <body>
-  <div class="player">
-    <div class="header">
-      <h1>Serial Music Player</h1>
-      <p id="statusText">Select your Music folder to start serial playback</p>
+  <header>
+    <div class="header-left">
+      <button id="backBtn" class="btn hidden" type="button">Back</button>
+      <h1 id="pageTitle">Folders</h1>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button id="allTracksBtn" class="btn hidden" type="button">All Scanned</button>
+      <button id="scanBtn" class="btn btn-primary" type="button">Scan</button>
+    </div>
+  </header>
+
+  <input id="folderPicker" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" webkitdirectory directory multiple class="hidden" />
+  <input id="filePicker" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple class="hidden" />
+
+  <main class="container">
+    <div class="subbar">
+      <span id="statusText">Tap Scan to choose a folder or audio files</span>
+      <button id="pickFilesFallbackBtn" class="btn" style="padding:5px 10px; font-size:0.78rem;" type="button">Pick Files</button>
     </div>
 
-    <div class="folder-box">
-      <button id="pickFolderBtn" class="pick-btn" type="button">Select Music Folder</button>
-      <input id="folderInput" type="file" webkitdirectory directory multiple accept="audio/*" hidden />
-    </div>
-
-    <div class="now-playing">
-      <div id="trackTitle" class="track-title">No track loaded</div>
-      <div id="trackCounter" class="track-meta">Track 0 of 0</div>
-    </div>
-
-    <div class="controls">
-      <button id="prevBtn" class="ctrl-btn" type="button" disabled>Prev</button>
-      <button id="playPauseBtn" class="ctrl-btn" type="button" disabled>Play</button>
-      <button id="stopBtn" class="ctrl-btn" type="button" disabled>Stop</button>
-      <button id="nextBtn" class="ctrl-btn" type="button" disabled>Next</button>
-    </div>
-
-    <div class="progress-wrap">
-      <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" disabled />
-      <div class="time-row">
-        <span id="currentTime">0:00</span>
-        <span id="durationTime">0:00</span>
+    <div id="foldersView" class="folder-list">
+      <div class="empty">
+        No folders loaded yet.<br />
+        Tap <strong>Scan</strong> to pick a music folder.
       </div>
     </div>
 
-    <div class="playlist-header">
-      <span>Serial Queue</span>
-      <span id="countBadge">0 tracks</span>
+    <div id="playlistView" class="hidden">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:44px;">#</th>
+            <th>Title</th>
+          </tr>
+        </thead>
+        <tbody id="playlistBody"></tbody>
+      </table>
     </div>
-    <ul id="playlistEl" class="playlist"></ul>
+  </main>
 
-    <audio id="audioPlayer" preload="metadata"></audio>
+  <div class="mini-player">
+    <div class="now-info">
+      <div id="nowTitle" class="now-title">Nothing playing</div>
+      <div id="nowFolder" class="now-sub">Select a folder and tap a song</div>
+    </div>
+    <div class="controls">
+      <button id="prevBtn" class="btn" type="button">Prev</button>
+      <button id="playPauseBtn" class="btn btn-primary" type="button">Play</button>
+      <button id="nextBtn" class="btn" type="button">Next</button>
+    </div>
   </div>
 
+  <audio id="audioPlayer"></audio>
+
   <script>
-    const AUDIO_EXTENSIONS = [".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".opus", ".webm"];
+    const folderPicker = document.getElementById('folderPicker');
+    const filePicker = document.getElementById('filePicker');
+    const scanBtn = document.getElementById('scanBtn');
+    const pickFilesFallbackBtn = document.getElementById('pickFilesFallbackBtn');
+    const allTracksBtn = document.getElementById('allTracksBtn');
+    const backBtn = document.getElementById('backBtn');
+    const pageTitle = document.getElementById('pageTitle');
+    const statusText = document.getElementById('statusText');
 
-    const pickFolderBtn = document.getElementById("pickFolderBtn");
-    const folderInput = document.getElementById("folderInput");
-    const statusText = document.getElementById("statusText");
-    const trackTitle = document.getElementById("trackTitle");
-    const trackCounter = document.getElementById("trackCounter");
-    const prevBtn = document.getElementById("prevBtn");
-    const playPauseBtn = document.getElementById("playPauseBtn");
-    const stopBtn = document.getElementById("stopBtn");
-    const nextBtn = document.getElementById("nextBtn");
-    const seekBar = document.getElementById("seekBar");
-    const currentTimeEl = document.getElementById("currentTime");
-    const durationTimeEl = document.getElementById("durationTime");
-    const countBadge = document.getElementById("countBadge");
-    const playlistEl = document.getElementById("playlistEl");
-    const audioPlayer = document.getElementById("audioPlayer");
+    const foldersView = document.getElementById('foldersView');
+    const playlistView = document.getElementById('playlistView');
+    const playlistBody = document.getElementById('playlistBody');
 
-    let tracks = [];
+    const audioPlayer = document.getElementById('audioPlayer');
+    const nowTitle = document.getElementById('nowTitle');
+    const nowFolder = document.getElementById('nowFolder');
+    const prevBtn = document.getElementById('prevBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const nextBtn = document.getElementById('nextBtn');
+
+    let foldersMap = new Map();
+    let allTracks = [];
+    let activeQueue = [];
     let currentIndex = -1;
-    let currentObjectUrl = null;
-    let isSeeking = false;
+    let currentView = 'folders'; // 'folders' | 'playlist'
 
-    function isAudioFile(file) {
-      if (file.type && file.type.startsWith("audio/")) return true;
-      const lower = file.name.toLowerCase();
-      return AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+    const audioExtRegex = /\.(mp3|m4a|wav|ogg|flac|aac|opus|wma)$/i;
+
+    function cleanTitle(filename) {
+      return filename.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
     }
 
-    function formatTime(seconds) {
-      if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-      const mins = Math.floor(seconds / 60);
-      const secs = Math.floor(seconds % 60);
-      return `${mins}:${secs.toString().padStart(2, "0")}`;
-    }
-
-    function updateButtons() {
-      const hasTracks = tracks.length > 0 && currentIndex >= 0;
-      prevBtn.disabled = !hasTracks || currentIndex <= 0;
-      nextBtn.disabled = !hasTracks || currentIndex >= tracks.length - 1;
-      playPauseBtn.disabled = !hasTracks;
-      stopBtn.disabled = !hasTracks;
-      seekBar.disabled = !hasTracks;
-      playPauseBtn.textContent = audioPlayer.paused ? "Play" : "Pause";
-    }
-
-    function highlightActiveItem() {
-      const items = playlistEl.querySelectorAll("li");
-      items.forEach((li, idx) => {
-        li.classList.toggle("active", idx === currentIndex);
-        if (idx === currentIndex) {
-          li.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        }
-      });
-    }
-
-    function renderPlaylist() {
-      playlistEl.innerHTML = "";
-      tracks.forEach((file, idx) => {
-        const li = document.createElement("li");
-        li.textContent = `${idx + 1}. ${file.name}`;
-        li.title = file.webkitRelativePath || file.name;
-        li.addEventListener("click", () => {
-          loadTrack(idx, true);
-        });
-        playlistEl.appendChild(li);
-      });
-      countBadge.textContent = `${tracks.length} ${tracks.length === 1 ? "track" : "tracks"}`;
-    }
-
-    function revokeCurrentUrl() {
-      if (currentObjectUrl) {
-        URL.revokeObjectURL(currentObjectUrl);
-        currentObjectUrl = null;
+    function extractFolderName(file) {
+      const rel = file.webkitRelativePath || '';
+      if (rel.includes('/')) {
+        const parts = rel.split('/');
+        parts.pop();
+        return parts.join('/') || 'Root Folder';
       }
+      return 'Selected Files';
     }
 
-    function loadTrack(index, autoPlay = true) {
-      if (index < 0 || index >= tracks.length) return;
-      currentIndex = index;
-      const file = tracks[currentIndex];
+    function handlePickedFiles(fileList) {
+      const files = Array.from(fileList || []).filter(
+        (f) => f.type.startsWith('audio/') || audioExtRegex.test(f.name)
+      );
 
-      revokeCurrentUrl();
-      currentObjectUrl = URL.createObjectURL(file);
-      audioPlayer.src = currentObjectUrl;
-      audioPlayer.load();
-
-      trackTitle.textContent = file.name;
-      trackCounter.textContent = `Track ${currentIndex + 1} of ${tracks.length}`;
-      seekBar.value = 0;
-      currentTimeEl.textContent = "0:00";
-      durationTimeEl.textContent = "0:00";
-
-      highlightActiveItem();
-      updateButtons();
-
-      if (autoPlay) {
-        audioPlayer.play().catch(() => {
-          statusText.textContent = "Tap Play to start audio";
-          updateButtons();
-        });
-      }
-    }
-
-    pickFolderBtn.addEventListener("click", () => {
-      folderInput.value = "";
-      folderInput.click();
-    });
-
-    folderInput.addEventListener("change", (event) => {
-      const selected = Array.from(event.target.files || [])
-        .filter(isAudioFile)
-        .sort((a, b) => {
-          const pathA = a.webkitRelativePath || a.name;
-          const pathB = b.webkitRelativePath || b.name;
-          return pathA.localeCompare(pathB, undefined, { numeric: true, sensitivity: "base" });
-        });
-
-      tracks = selected;
-      renderPlaylist();
-
-      if (tracks.length === 0) {
-        currentIndex = -1;
-        revokeCurrentUrl();
-        audioPlayer.removeAttribute("src");
-        audioPlayer.load();
-        trackTitle.textContent = "No audio files found";
-        trackCounter.textContent = "Track 0 of 0";
-        statusText.textContent = "No supported audio files in selected folder";
-        updateButtons();
+      if (!files.length) {
+        statusText.textContent = 'No audio files found in selection';
         return;
       }
 
-      statusText.textContent = "Playing serially from first track";
-      loadTrack(0, true);
+      // Revoke old object URLs to free memory
+      for (const track of allTracks) {
+        if (track.url) URL.revokeObjectURL(track.url);
+      }
+
+      foldersMap = new Map();
+      allTracks = [];
+
+      for (const file of files) {
+        const folderName = extractFolderName(file);
+        const track = {
+          title: cleanTitle(file.name),
+          fileName: file.name,
+          folder: folderName,
+          url: URL.createObjectURL(file)
+        };
+        allTracks.push(track);
+
+        if (!foldersMap.has(folderName)) {
+          foldersMap.set(folderName, []);
+        }
+        foldersMap.get(folderName).push(track);
+      }
+
+      // Sort tracks alphabetically inside each folder
+      for (const [, list] of foldersMap.entries()) {
+        list.sort((a, b) => a.title.localeCompare(b.title));
+      }
+      allTracks.sort((a, b) => a.title.localeCompare(b.title));
+
+      allTracksBtn.classList.remove('hidden');
+      statusText.textContent = `${foldersMap.size} folder(s) • ${allTracks.length} track(s)`;
+      showFoldersView();
+    }
+
+    function showFoldersView() {
+      currentView = 'folders';
+      pageTitle.textContent = 'Folders';
+      backBtn.classList.add('hidden');
+      playlistView.classList.add('hidden');
+      foldersView.classList.remove('hidden');
+
+      if (!foldersMap.size) {
+        foldersView.innerHTML = `
+          <div class="empty">
+            No folders loaded yet.<br />
+            Tap <strong>Scan</strong> to pick a music folder.
+          </div>`;
+        return;
+      }
+
+      foldersView.innerHTML = '';
+      const sortedFolders = Array.from(foldersMap.entries()).sort((a, b) =>
+        a[0].localeCompare(b[0])
+      );
+
+      for (const [folderName, tracks] of sortedFolders) {
+        const card = document.createElement('div');
+        card.className = 'folder-card';
+        card.innerHTML = `
+          <div>
+            <div class="folder-name">${escapeHtml(folderName)}</div>
+            <div class="folder-meta">${tracks.length} audio file(s)</div>
+          </div>
+          <div style="color:var(--muted);">›</div>
+        `;
+        card.addEventListener('click', () => openPlaylist(folderName, tracks));
+        foldersView.appendChild(card);
+      }
+    }
+
+    function openPlaylist(title, tracks) {
+      currentView = 'playlist';
+      pageTitle.textContent = title;
+      backBtn.classList.remove('hidden');
+      foldersView.classList.add('hidden');
+      playlistView.classList.remove('hidden');
+
+      renderPlaylistTable(tracks);
+    }
+
+    function renderPlaylistTable(tracks) {
+      playlistBody.innerHTML = '';
+      tracks.forEach((track, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'track-row';
+        if (activeQueue[currentIndex] && activeQueue[currentIndex].url === track.url) {
+          tr.classList.add('active');
+        }
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(track.title)}</td>
+        `;
+        tr.addEventListener('click', () => {
+          activeQueue = tracks.slice();
+          playTrackAt(idx);
+          renderPlaylistTable(tracks);
+        });
+        playlistBody.appendChild(tr);
+      });
+    }
+
+    function playTrackAt(index) {
+      if (!activeQueue.length) return;
+      if (index < 0) index = activeQueue.length - 1;
+      if (index >= activeQueue.length) index = 0;
+
+      currentIndex = index;
+      const track = activeQueue[currentIndex];
+      audioPlayer.src = track.url;
+      audioPlayer.play().catch(() => {});
+      nowTitle.textContent = track.title;
+      nowFolder.textContent = track.folder;
+      playPauseBtn.textContent = 'Pause';
+
+      if (currentView === 'playlist') {
+        const rows = playlistBody.querySelectorAll('tr.track-row');
+        rows.forEach((r, i) => r.classList.toggle('active', i === currentIndex));
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    scanBtn.addEventListener('click', () => {
+      folderPicker.value = '';
+      folderPicker.click();
     });
 
-    playPauseBtn.addEventListener("click", () => {
-      if (currentIndex < 0) return;
+    pickFilesFallbackBtn.addEventListener('click', () => {
+      filePicker.value = '';
+      filePicker.click();
+    });
+
+    folderPicker.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length) {
+        handlePickedFiles(e.target.files);
+      }
+    });
+
+    filePicker.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length) {
+        handlePickedFiles(e.target.files);
+      }
+    });
+
+    allTracksBtn.addEventListener('click', () => {
+      if (allTracks.length) {
+        openPlaylist('All Scanned Songs', allTracks);
+      }
+    });
+
+    backBtn.addEventListener('click', showFoldersView);
+
+    playPauseBtn.addEventListener('click', () => {
+      if (!activeQueue.length) return;
       if (audioPlayer.paused) {
         audioPlayer.play().catch(() => {});
+        playPauseBtn.textContent = 'Pause';
       } else {
         audioPlayer.pause();
+        playPauseBtn.textContent = 'Play';
       }
     });
 
-    stopBtn.addEventListener("click", () => {
-      if (currentIndex < 0) return;
-      audioPlayer.pause();
-      audioPlayer.currentTime = 0;
-      seekBar.value = 0;
-      currentTimeEl.textContent = "0:00";
-      statusText.textContent = "Stopped";
-      updateButtons();
+    prevBtn.addEventListener('click', () => {
+      if (!activeQueue.length) return;
+      playTrackAt(currentIndex - 1);
     });
 
-    prevBtn.addEventListener("click", () => {
-      if (currentIndex > 0) {
-        loadTrack(currentIndex - 1, true);
-      }
+    nextBtn.addEventListener('click', () => {
+      if (!activeQueue.length) return;
+      playTrackAt(currentIndex + 1);
     });
 
-    nextBtn.addEventListener("click", () => {
-      if (currentIndex < tracks.length - 1) {
-        loadTrack(currentIndex + 1, true);
-      }
+    audioPlayer.addEventListener('ended', () => {
+      playTrackAt(currentIndex + 1);
     });
-
-    audioPlayer.addEventListener("play", () => {
-      statusText.textContent = "Playing serially";
-      updateButtons();
-    });
-
-    audioPlayer.addEventListener("pause", () => {
-      if (audioPlayer.currentTime > 0 && !audioPlayer.ended) {
-        statusText.textContent = "Paused";
-      }
-      updateButtons();
-    });
-
-    audioPlayer.addEventListener("loadedmetadata", () => {
-      durationTimeEl.textContent = formatTime(audioPlayer.duration);
-    });
-
-    audioPlayer.addEventListener("timeupdate", () => {
-      if (isSeeking || !Number.isFinite(audioPlayer.duration) || audioPlayer.duration <= 0) return;
-      const pct = (audioPlayer.currentTime / audioPlayer.duration) * 100;
-      seekBar.value = pct;
-      currentTimeEl.textContent = formatTime(audioPlayer.currentTime);
-    });
-
-    seekBar.addEventListener("input", () => {
-      isSeeking = true;
-      if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
-        const previewTime = (Number(seekBar.value) / 100) * audioPlayer.duration;
-        currentTimeEl.textContent = formatTime(previewTime);
-      }
-    });
-
-    seekBar.addEventListener("change", () => {
-      if (Number.isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
-        audioPlayer.currentTime = (Number(seekBar.value) / 100) * audioPlayer.duration;
-      }
-      isSeeking = false;
-    });
-
-    audioPlayer.addEventListener("ended", () => {
-      if (currentIndex + 1 < tracks.length) {
-        loadTrack(currentIndex + 1, true);
-      } else {
-        statusText.textContent = "Finished all tracks in folder";
-        updateButtons();
-      }
-    });
-
-    audioPlayer.addEventListener("error", () => {
-      if (currentIndex < 0) return;
-      statusText.textContent = `Skipped unreadable file: ${tracks[currentIndex].name}`;
-      if (currentIndex + 1 < tracks.length) {
-        loadTrack(currentIndex + 1, true);
-      } else {
-        updateButtons();
-      }
-    });
-
-    window.addEventListener("beforeunload", revokeCurrentUrl);
   </script>
 </body>
 </html>
