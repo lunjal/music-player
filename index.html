@@ -7,8 +7,11 @@
   <style>
     :root {
       --bg: #08080a;
+      --header-bg: rgba(8, 8, 10, 0.96);
       --surface: #111115;
       --surface-2: #18181f;
+      --active-item-bg: #1b1710;
+      --slider-track: #2b2b36;
       --text: #f4f4f6;
       --muted: #9898a6;
       --accent: #f59e0b;
@@ -16,6 +19,20 @@
       --border: #24242d;
       --safe-top: env(safe-area-inset-top, 24px);
       --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f6f6f9;
+      --header-bg: rgba(246, 246, 249, 0.96);
+      --surface: #ffffff;
+      --surface-2: #ececf2;
+      --active-item-bg: #fff5e3;
+      --slider-track: #d4d4df;
+      --text: #111115;
+      --muted: #5c5c6b;
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.14);
+      --border: #dcdce6;
     }
 
     * {
@@ -40,7 +57,7 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(8, 8, 10, 0.96);
+      background: var(--header-bg);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
       padding-top: calc(51px + var(--safe-top));
@@ -90,6 +107,29 @@
     }
 
     button.info-q-btn:active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    button.theme-toggle-btn {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    button.theme-toggle-btn:active {
       border-color: var(--accent);
       color: var(--accent);
       background: var(--accent-soft);
@@ -199,7 +239,7 @@
 
     .item.active {
       border-color: var(--accent);
-      background: #1b1710;
+      background: var(--active-item-bg);
     }
 
     .item-main {
@@ -311,7 +351,7 @@
     input[type="range"].seek-slider::-webkit-slider-runnable-track {
       height: 5px;
       border-radius: 999px;
-      background: #2b2b36;
+      background: var(--slider-track);
     }
 
     input[type="range"].seek-slider::-webkit-slider-thumb {
@@ -344,7 +384,7 @@
       width: 5px;
       height: 100%;
       border-radius: 999px;
-      background: #2b2b36;
+      background: var(--slider-track);
     }
 
     input[type="range"].eq-vertical::-webkit-slider-thumb {
@@ -483,6 +523,7 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <button id="infoBtn" class="info-q-btn" type="button" title="About" aria-label="About">?</button>
+        <button id="themeBtn" class="theme-toggle-btn" type="button" title="Toggle Dark/Light Mode" aria-label="Toggle Dark/Light Mode">☀</button>
       </div>
       <div class="actions">
         <button id="scanBtn" class="btn primary" type="button">FOLDERS</button>
@@ -627,6 +668,7 @@
     const FALLBACK_NAME = "#serial_music_player_state_v3=";
 
     const infoBtn = document.getElementById("infoBtn");
+    const themeBtn = document.getElementById("themeBtn");
     const infoModal = document.getElementById("infoModal");
     const closeInfoBtn = document.getElementById("closeInfoBtn");
 
@@ -678,6 +720,7 @@
     let isSeeking = false;
     let shuffleEnabled = false;
     let loopMode = 0;
+    let themeMode = "dark";
 
     let pendingRestorePosition = 0;
     let lastSavedTimeTick = 0;
@@ -686,6 +729,17 @@
     let eqFilters = [];
     let eqConnected = false;
     let nativeActionListenerAttached = false;
+
+    function updateThemeUI() {
+      const isLight = themeMode === "light";
+      if (isLight) {
+        document.documentElement.setAttribute("data-theme", "light");
+        themeBtn.textContent = "☾";
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+        themeBtn.textContent = "☀";
+      }
+    }
 
     function getCapacitorPlugins() {
       const cap = window.Capacitor;
@@ -742,7 +796,8 @@
         positionSec: pos,
         shuffleEnabled,
         loopMode,
-        eqGains
+        eqGains,
+        themeMode
       });
     }
 
@@ -762,6 +817,12 @@
     function applyParsedState(parsed) {
       if (!parsed || typeof parsed !== "object") return false;
       let restoredAny = false;
+
+      if (parsed.themeMode === "light" || parsed.themeMode === "dark") {
+        themeMode = parsed.themeMode;
+        updateThemeUI();
+        restoredAny = true;
+      }
 
       if (Array.isArray(parsed.eqGains)) {
         eqSliders.forEach((slider, idx) => {
@@ -1240,6 +1301,12 @@
       }
     }
 
+    themeBtn.addEventListener("click", () => {
+      themeMode = themeMode === "light" ? "dark" : "light";
+      updateThemeUI();
+      savePlayerState();
+    });
+
     infoBtn.addEventListener("click", () => {
       infoModal.classList.add("open");
     });
@@ -1438,6 +1505,7 @@
 
     attachNativeMediaActionListener();
     setupMediaSessionHandlers();
+    updateThemeUI();
     updateShuffleUI();
     updateLoopUI();
     updateEqGains(false);
