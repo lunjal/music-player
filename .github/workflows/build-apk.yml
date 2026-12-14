@@ -284,6 +284,3 @@ jobs:
         with:
           name: serial-music-player-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-```[cite: 8]
-
-Commit `index.html` (and `.github/workflows/build-apk.yml` if needed), wait for the new Actions run to finish, uninstall the old app on your phone, and install the new APK.
