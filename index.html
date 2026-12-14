@@ -14,6 +14,7 @@
       --muted: #8c95a6;
       --accent: #f5a623;
       --accent-glow: rgba(245, 166, 35, 0.22);
+      --safe-top: env(safe-area-inset-top, 24px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -45,7 +46,7 @@
 
     /* TOP SECTION */
     .top-panel {
-      padding: 12px 14px 10px;
+      padding: calc(12px + var(--safe-top)) 14px 10px;
       background: var(--bg);
       border-bottom: 1px solid var(--border);
       flex-shrink: 0;
@@ -128,13 +129,12 @@
     }
 
     .chip {
-      min-width: 50px;
       padding: 7px 14px;
       border-radius: 999px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 600;
       text-align: center;
       cursor: pointer;
@@ -419,14 +419,14 @@
 </head>
 <body>
   <div class="app">
-    <!-- TOP: CHOOSE FOLDER / CHOOSE SONG + FOLDER CHIPS -->
+    <!-- TOP: FOLDERS / CHOOSE SONG + FOLDER CHIPS -->
     <section class="top-panel">
       <div class="action-row">
         <button id="chooseFolderBtn" class="top-btn" type="button">
           <svg viewBox="0 0 24 24">
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
           </svg>
-          CHOOSE FOLDER
+          FOLDERS
         </button>
         <button id="chooseSongBtn" class="top-btn" type="button">
           <svg viewBox="0 0 24 24">
@@ -442,8 +442,8 @@
       <input id="songInput" class="hidden-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple />
 
       <div class="folder-meta-row">
-        <span class="folder-meta-label">Loaded Folders</span>
-        <span id="chosenStatus" class="folder-chosen-text">No folder chosen yet</span>
+        <span class="folder-meta-label">Music Folders</span>
+        <span id="chosenStatus" class="folder-chosen-text">Tap FOLDERS to scan</span>
       </div>
 
       <div id="folderChips" class="folder-chips"></div>
@@ -457,7 +457,7 @@
       </div>
       <div id="trackList" class="track-list">
         <div class="empty-state">
-          Tap <strong>CHOOSE FOLDER</strong> to load a music folder or <strong>CHOOSE SONG</strong> to pick songs.
+          Tap <strong>FOLDERS</strong> to load folders with music or <strong>CHOOSE SONG</strong> to pick songs.
         </div>
       </div>
     </section>
@@ -581,7 +581,7 @@
       return {
         cap,
         FilePicker: plugins.FilePicker || null,
-        Filesystem: plugins.Filesystem || null
+        FolderReader: plugins.FolderReader || null
       };
     }
 
@@ -597,19 +597,6 @@
         .replace(/\.[^/.]+$/, '')
         .replace(/[_-]+/g, ' ')
         .trim();
-    }
-
-    function extractFolderLabelFromUri(uriOrPath) {
-      if (!uriOrPath) return 'Folder';
-      let decoded = uriOrPath;
-      try {
-        decoded = decodeURIComponent(uriOrPath);
-      } catch (_) {}
-      const cleaned = decoded.replace(/[?#].*$/, '').replace(/\/+$/, '');
-      const lastSegment = cleaned.split('/').pop() || cleaned;
-      const afterColon = lastSegment.includes(':') ? lastSegment.split(':').pop() : lastSegment;
-      const finalName = (afterColon || '').split('/').pop() || 'Folder';
-      return finalName.trim() || 'Folder';
     }
 
     function getFolderNameFromFile(file) {
@@ -637,14 +624,14 @@
       foldersMap.set(folderName, list);
     }
 
-    function applyFolderTracks(folderName, tracks) {
-      addOrUpdateFolder(folderName, tracks, true);
+    function selectFolder(folderName, autoPlayFirst = false) {
+      if (!foldersMap.has(folderName)) return;
       activeFolderKey = folderName;
       playlistTracks = (foldersMap.get(folderName) || []).slice();
       playingIndex = -1;
       renderFolderChips();
       renderPlaylist();
-      if (playlistTracks.length) {
+      if (autoPlayFirst && playlistTracks.length) {
         playTrackAt(0);
       }
     }
@@ -654,7 +641,7 @@
         (f) => f.type.startsWith('audio/') || audioExtRegex.test(f.name)
       );
       if (!files.length) {
-        chosenStatusEl.textContent = 'No MP3/audio files in folder';
+        chosenStatusEl.textContent = 'No audio files found';
         return;
       }
 
@@ -670,19 +657,13 @@
         });
       }
 
-      let lastFolder = '';
-      for (const [folderName, tracks] of grouped.entries()) {
-        addOrUpdateFolder(folderName, tracks, true);
-        lastFolder = folderName;
+      const sortedKeys = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b));
+      for (const folderName of sortedKeys) {
+        addOrUpdateFolder(folderName, grouped.get(folderName), true);
       }
 
-      activeFolderKey = lastFolder;
-      playlistTracks = (foldersMap.get(activeFolderKey) || []).slice();
-      renderFolderChips();
-      renderPlaylist();
-      if (playlistTracks.length) {
-        playTrackAt(0);
-      }
+      chosenStatusEl.textContent = `${sortedKeys.length} folders found`;
+      selectFolder(sortedKeys[0], false);
     }
 
     function handleSingleSongs(fileList) {
@@ -707,58 +688,54 @@
 
       activeFolderKey = 'Selected Song';
       playlistTracks = singleTracks;
+      playingIndex = -1;
       chosenStatusEl.textContent = `${label} is Chosen (${playlistTracks.length} tracks)`;
       renderFolderChips();
       renderPlaylist();
       playTrackAt(0);
     }
 
-    async function pickNativeFolder() {
+    async function scanDeviceFolders() {
       const bridge = getCapacitorBridge();
-      if (!bridge || !bridge.FilePicker || !bridge.Filesystem) {
+      if (!bridge || !bridge.FolderReader) {
         folderInput.value = '';
         folderInput.click();
         return;
       }
 
       try {
-        const picked = await bridge.FilePicker.pickDirectory();
-        const dirPath = picked && (picked.path || picked.uri);
-        if (!dirPath) return;
+        chosenStatusEl.textContent = 'Scanning music folders...';
+        const res = await bridge.FolderReader.scanFolders();
+        const folders = (res && res.folders) || [];
 
-        const folderName = extractFolderLabelFromUri(dirPath);
-        chosenStatusEl.textContent = `Scanning ${folderName}...`;
-
-        const dirResult = await bridge.Filesystem.readdir({ path: dirPath });
-        const entries = (dirResult && dirResult.files) || [];
-        const baseClean = dirPath.replace(/\/+$/, '');
-
-        const audioTracks = entries
-          .filter((entry) => {
-            if (entry.type === 'directory') return false;
-            const name = entry.name || '';
-            return audioExtRegex.test(name);
-          })
-          .map((entry) => {
-            const rawUri = entry.uri || `${baseClean}/${encodeURIComponent(entry.name)}`;
-            return {
-              title: cleanTitle(entry.name),
-              folder: folderName,
-              url: bridge.cap.convertFileSrc(rawUri),
-              durationText: '--:--'
-            };
-          });
-
-        if (!audioTracks.length) {
-          chosenStatusEl.textContent = `No audio files in ${folderName}`;
+        if (!folders.length) {
+          chosenStatusEl.textContent = 'No music folders found';
           return;
         }
 
-        applyFolderTracks(folderName, audioTracks);
+        folders.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+
+        for (const f of folders) {
+          const folderName = String(f.name || 'Music').trim() || 'Music';
+          const rawTracks = Array.isArray(f.tracks) ? f.tracks : [];
+          const mappedTracks = rawTracks
+            .filter((t) => t && t.uri)
+            .map((t, idx) => ({
+              title: cleanTitle(t.name || `Track ${idx + 1}`),
+              folder: folderName,
+              url: bridge.cap.convertFileSrc(t.uri),
+              durationText: '--:--'
+            }));
+          addOrUpdateFolder(folderName, mappedTracks, true);
+        }
+
+        chosenStatusEl.textContent = `${folders.length} folders found`;
+        const firstKey = Array.from(foldersMap.keys())[0];
+        if (firstKey) {
+          selectFolder(firstKey, false);
+        }
       } catch (err) {
-        const msg = String((err && err.message) || err || '').toLowerCase();
-        if (msg.includes('cancel') || msg.includes('dismiss')) return;
-        chosenStatusEl.textContent = 'Could not read folder on Android';
+        chosenStatusEl.textContent = `Scan failed: ${(err && err.message) || 'Permission/error'}`;
       }
     }
 
@@ -819,19 +796,13 @@
       folderChipsEl.innerHTML = '';
       const keys = Array.from(foldersMap.keys());
       keys.forEach((key) => {
+        const count = (foldersMap.get(key) || []).length;
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'chip' + (key === activeFolderKey ? ' active' : '');
-        chip.textContent = key;
+        chip.textContent = `${key} (${count})`;
         chip.addEventListener('click', () => {
-          activeFolderKey = key;
-          playlistTracks = (foldersMap.get(key) || []).slice();
-          playingIndex = -1;
-          renderFolderChips();
-          renderPlaylist();
-          if (playlistTracks.length) {
-            playTrackAt(0);
-          }
+          selectFolder(key, true);
         });
         folderChipsEl.appendChild(chip);
       });
@@ -839,9 +810,9 @@
 
     function renderPlaylist() {
       if (activeFolderKey && activeFolderKey !== 'Selected Song') {
-        chosenStatusEl.textContent = `Folder ${activeFolderKey} is Chosen (${playlistTracks.length} tracks)`;
-      } else if (!activeFolderKey) {
-        chosenStatusEl.textContent = 'No folder chosen yet';
+        chosenStatusEl.textContent = `Folder ${activeFolderKey} (${playlistTracks.length} tracks)`;
+      } else if (!activeFolderKey && !foldersMap.size) {
+        chosenStatusEl.textContent = 'Tap FOLDERS to scan';
       }
 
       playlistCountEl.textContent = `${playlistTracks.length} tracks`;
@@ -850,7 +821,7 @@
       if (!playlistTracks.length) {
         trackListEl.innerHTML = `
           <div class="empty-state">
-            Tap <strong>CHOOSE FOLDER</strong> to load a music folder or <strong>CHOOSE SONG</strong> to pick songs.
+            Tap <strong>FOLDERS</strong> to load folders with music or <strong>CHOOSE SONG</strong> to pick songs.
           </div>`;
         return;
       }
@@ -950,7 +921,7 @@
     }
 
     chooseFolderBtn.addEventListener('click', () => {
-      pickNativeFolder();
+      scanDeviceFolders();
     });
 
     chooseSongBtn.addEventListener('click', () => {
