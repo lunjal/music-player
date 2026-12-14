@@ -32,7 +32,7 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capawesome/capacitor-file-picker @capacitor/filesystem
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capawesome/capacitor-file-picker@7
           npx cap init "Serial Music Player" "com.example.serialmusicplayer" --web-dir www
           npx cap add android
           npx cap sync android
