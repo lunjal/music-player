@@ -32,9 +32,101 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7 @capawesome/capacitor-file-picker@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capawesome/capacitor-file-picker@7
           npx cap init "Serial Music Player" "com.example.serialmusicplayer" --web-dir www
           npx cap add android
+
+          JAVA_DIR="android/app/src/main/java/com/example/serialmusicplayer"
+          mkdir -p "$JAVA_DIR"
+
+          cat << 'EOF' > "$JAVA_DIR/FolderReaderPlugin.java"
+          package com.example.serialmusicplayer;
+
+          import android.net.Uri;
+          import androidx.documentfile.provider.DocumentFile;
+          import com.getcapacitor.JSArray;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import java.util.Locale;
+
+          @CapacitorPlugin(name = "FolderReader")
+          public class FolderReaderPlugin extends Plugin {
+
+            private boolean isAudioFile(DocumentFile file) {
+              String name = file.getName();
+              String type = file.getType();
+              if (type != null && type.toLowerCase(Locale.ROOT).startsWith("audio/")) {
+                return true;
+              }
+              if (name == null) return false;
+              String lower = name.toLowerCase(Locale.ROOT);
+              return lower.endsWith(".mp3")
+                  || lower.endsWith(".m4a")
+                  || lower.endsWith(".wav")
+                  || lower.endsWith(".ogg")
+                  || lower.endsWith(".flac")
+                  || lower.endsWith(".aac")
+                  || lower.endsWith(".opus")
+                  || lower.endsWith(".wma");
+            }
+
+            @PluginMethod
+            public void listAudioFiles(PluginCall call) {
+              String uriString = call.getString("uri");
+              if (uriString == null || uriString.trim().isEmpty()) {
+                call.reject("Missing folder URI");
+                return;
+              }
+
+              try {
+                Uri treeUri = Uri.parse(uriString);
+                DocumentFile pickedDir = DocumentFile.fromTreeUri(getContext(), treeUri);
+                if (pickedDir == null || !pickedDir.canRead()) {
+                  call.reject("Cannot read selected folder");
+                  return;
+                }
+
+                JSArray filesArray = new JSArray();
+                DocumentFile[] children = pickedDir.listFiles();
+                if (children != null) {
+                  for (DocumentFile child : children) {
+                    if (child != null && child.isFile() && isAudioFile(child)) {
+                      JSObject item = new JSObject();
+                      item.put("name", child.getName() != null ? child.getName() : "Audio");
+                      item.put("uri", child.getUri().toString());
+                      filesArray.put(item);
+                    }
+                  }
+                }
+
+                JSObject result = new JSObject();
+                result.put("files", filesArray);
+                call.resolve(result);
+              } catch (Exception e) {
+                call.reject("Failed to list folder: " + e.getMessage(), e);
+              }
+            }
+          }
+          EOF
+
+          cat << 'EOF' > "$JAVA_DIR/MainActivity.java"
+          package com.example.serialmusicplayer;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(FolderReaderPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          EOF
+
           npx cap sync android
 
       - name: Build Debug APK
