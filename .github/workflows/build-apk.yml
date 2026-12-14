@@ -127,6 +127,19 @@ jobs:
           }
           EOF
 
+          python3 -c '
+          p = "android/app/build.gradle"
+          with open(p, "r", encoding="utf-8") as f:
+              text = f.read()
+          dep = "    implementation \"androidx.documentfile:documentfile:1.0.1\"\n"
+          if "androidx.documentfile:documentfile" not in text:
+              target = "dependencies {\n"
+              if target in text:
+                  text = text.replace(target, target + dep, 1)
+                  with open(p, "w", encoding="utf-8") as f:
+                      f.write(text)
+          '
+
           npx cap sync android
 
       - name: Build Debug APK
