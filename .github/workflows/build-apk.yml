@@ -47,22 +47,48 @@ jobs:
           npx cap add android
 
           python3 - << 'EOF'
+          import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          text = p.read_text(encoding="utf-8")
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
 
-          perms = [
-              '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
-              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+
+          desired_perms = [
+              ("android.permission.READ_MEDIA_AUDIO", None),
+              ("android.permission.READ_EXTERNAL_STORAGE", "32"),
           ]
 
-          for perm in perms:
-              if perm not in text:
-                  text = text.replace("<application", perm + "\n    <application", 1)
+          existing_names = {
+              elem.attrib.get(f"{{{ns}}}name")
+              for elem in root.findall("uses-permission")
+          }
 
-          p.write_text(text, encoding="utf-8")
+          insert_idx = 0
+          for idx, child in enumerate(list(root)):
+              if child.tag == "application":
+                  insert_idx = idx
+                  break
+
+          for perm_name, max_sdk in desired_perms:
+              if perm_name not in existing_names:
+                  attrs = {f"{{{ns}}}name": perm_name}
+                  if max_sdk is not None:
+                      attrs[f"{{{ns}}}maxSdkVersion"] = max_sdk
+                  perm_elem = ET.Element("uses-permission", attrs)
+                  perm_elem.tail = "\n    "
+                  root.insert(insert_idx, perm_elem)
+                  insert_idx += 1
+
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           EOF
+
+          echo "--- Updated AndroidManifest.xml ---"
+          cat android/app/src/main/AndroidManifest.xml
+          echo "-----------------------------------"
 
           JAVA_DIR="android/app/src/main/java/com/example/serialmusicplayer"
           mkdir -p "$JAVA_DIR"
