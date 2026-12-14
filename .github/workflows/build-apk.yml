@@ -46,6 +46,24 @@ jobs:
           npx cap init "Serial Music Player" "com.example.serialmusicplayer" --web-dir www
           npx cap add android
 
+          python3 - << 'EOF'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          text = p.read_text(encoding="utf-8")
+
+          perms = [
+              '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
+          ]
+
+          for perm in perms:
+              if perm not in text:
+                  text = text.replace("<application", perm + "\n    <application", 1)
+
+          p.write_text(text, encoding="utf-8")
+          EOF
+
           JAVA_DIR="android/app/src/main/java/com/example/serialmusicplayer"
           mkdir -p "$JAVA_DIR"
 
