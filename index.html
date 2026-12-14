@@ -623,8 +623,8 @@
   <audio id="audioPlayer" preload="metadata" crossorigin="anonymous"></audio>
 
   <script>
-    const STORAGE_KEY = "serial_music_player_state_v2";
-    const FALLBACK_NAME = "#serial_music_player_state_v2=";
+    const STORAGE_KEY = "serial_music_player_state_v3";
+    const FALLBACK_NAME = "#serial_music_player_state_v3=";
 
     const infoBtn = document.getElementById("infoBtn");
     const infoModal = document.getElementById("infoModal");
@@ -693,136 +693,165 @@
       return { cap, plugins };
     }
 
-    function writeStorageValue(serialized) {
-      let wrote = false;
+    function writeBrowserStorage(serialized) {
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
-        wrote = true;
       } catch (_) {}
-
       try {
         sessionStorage.setItem(STORAGE_KEY, serialized);
       } catch (_) {}
-
       try {
         const encoded = encodeURIComponent(serialized);
         if (encoded.length < 250000) {
           window.name = FALLBACK_NAME + encoded;
         }
       } catch (_) {}
-
-      return wrote;
     }
 
-    function readStorageValue() {
+    function readBrowserStorage() {
       try {
         const fromLocal = localStorage.getItem(STORAGE_KEY);
         if (fromLocal) return fromLocal;
       } catch (_) {}
-
       try {
         const fromSession = sessionStorage.getItem(STORAGE_KEY);
         if (fromSession) return fromSession;
       } catch (_) {}
-
       try {
         if (typeof window.name === "string" && window.name.startsWith(FALLBACK_NAME)) {
           return decodeURIComponent(window.name.slice(FALLBACK_NAME.length));
         }
       } catch (_) {}
-
       return null;
+    }
+
+    function buildStatePayload(overridePositionSec = null) {
+      const eqGains = eqSliders.map((s) => Number(s.value) || 0);
+      const pos = typeof overridePositionSec === "number" && isFinite(overridePositionSec)
+        ? Math.max(0, overridePositionSec)
+        : (isFinite(audioPlayer.currentTime) && audioPlayer.currentTime > 0
+            ? audioPlayer.currentTime
+            : pendingRestorePosition);
+
+      return JSON.stringify({
+        foldersData,
+        currentQueue,
+        currentIndex,
+        activeFolderTracks,
+        activeFolderName,
+        positionSec: pos,
+        shuffleEnabled,
+        loopMode,
+        eqGains
+      });
     }
 
     function savePlayerState(overridePositionSec = null) {
       try {
-        const eqGains = eqSliders.map((s) => Number(s.value) || 0);
-        const pos = typeof overridePositionSec === "number" && isFinite(overridePositionSec)
-          ? Math.max(0, overridePositionSec)
-          : (isFinite(audioPlayer.currentTime) && audioPlayer.currentTime > 0
-              ? audioPlayer.currentTime
-              : pendingRestorePosition);
+        const serialized = buildStatePayload(overridePositionSec);
+        writeBrowserStorage(serialized);
 
-        const state = {
-          foldersData,
-          currentQueue,
-          currentIndex,
-          activeFolderTracks,
-          activeFolderName,
-          positionSec: pos,
-          shuffleEnabled,
-          loopMode,
-          eqGains
-        };
-        writeStorageValue(JSON.stringify(state));
+        const { plugins } = getCapacitorPlugins();
+        const FolderReader = plugins.FolderReader;
+        if (FolderReader && typeof FolderReader.saveStateNative === "function") {
+          FolderReader.saveStateNative({ stateJson: serialized }).catch(() => {});
+        }
       } catch (_) {}
     }
 
-    function loadSavedState() {
+    function applyParsedState(parsed) {
+      if (!parsed || typeof parsed !== "object") return false;
+      let restoredAny = false;
+
+      if (Array.isArray(parsed.eqGains)) {
+        eqSliders.forEach((slider, idx) => {
+          if (typeof parsed.eqGains[idx] === "number") {
+            slider.value = String(Math.max(-12, Math.min(12, parsed.eqGains[idx])));
+            restoredAny = true;
+          }
+        });
+      }
+      updateEqGains(false);
+
+      if (typeof parsed.shuffleEnabled === "boolean") {
+        shuffleEnabled = parsed.shuffleEnabled;
+        updateShuffleUI();
+        restoredAny = true;
+      }
+
+      if (typeof parsed.loopMode === "number" && [0, 1, 2].includes(parsed.loopMode)) {
+        loopMode = parsed.loopMode;
+        updateLoopUI();
+        restoredAny = true;
+      }
+
+      if (Array.isArray(parsed.foldersData) && parsed.foldersData.length) {
+        foldersData = parsed.foldersData;
+        renderFolders();
+        const totalTracks = foldersData.reduce(
+          (sum, f) => sum + Number(f.trackCount || (f.tracks ? f.tracks.length : 0)),
+          0
+        );
+        setStatus(`Restored ${foldersData.length} folders (${totalTracks} tracks).`);
+        restoredAny = true;
+      }
+
+      if (Array.isArray(parsed.activeFolderTracks) && parsed.activeFolderTracks.length) {
+        activeFolderTracks = parsed.activeFolderTracks;
+        activeFolderName = parsed.activeFolderName || "Folder";
+      }
+
+      if (Array.isArray(parsed.currentQueue) && parsed.currentQueue.length && typeof parsed.currentIndex === "number") {
+        const idx = Math.max(0, Math.min(parsed.currentIndex, parsed.currentQueue.length - 1));
+        const track = parsed.currentQueue[idx];
+        if (track && track.uri) {
+          currentQueue = parsed.currentQueue;
+          currentIndex = idx;
+          pendingRestorePosition = typeof parsed.positionSec === "number" && isFinite(parsed.positionSec)
+            ? Math.max(0, parsed.positionSec)
+            : 0;
+
+          nowTitle.textContent = track.name || "Untitled Track";
+          nowFolder.textContent = track.folder || "Music";
+          currentTimeText.textContent = formatTime(pendingRestorePosition);
+          durationText.textContent = "0:00";
+
+          syncMediaSessionMetadata(track);
+          audioPlayer.src = toPlayableSrc(track.uri);
+          audioPlayer.load();
+          playPauseBtn.textContent = "Play";
+          if (tracksSection.style.display !== "none") {
+            renderTracksList();
+          }
+          restoredAny = true;
+        }
+      }
+
+      return restoredAny;
+    }
+
+    async function loadSavedState() {
       try {
-        const raw = readStorageValue();
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object") return;
-
-        if (Array.isArray(parsed.eqGains)) {
-          eqSliders.forEach((slider, idx) => {
-            if (typeof parsed.eqGains[idx] === "number") {
-              slider.value = String(Math.max(-12, Math.min(12, parsed.eqGains[idx])));
-            }
-          });
-        }
-        updateEqGains();
-
-        if (typeof parsed.shuffleEnabled === "boolean") {
-          shuffleEnabled = parsed.shuffleEnabled;
-          updateShuffleUI();
-        }
-
-        if (typeof parsed.loopMode === "number" && [0, 1, 2].includes(parsed.loopMode)) {
-          loopMode = parsed.loopMode;
-          updateLoopUI();
-        }
-
-        if (Array.isArray(parsed.foldersData) && parsed.foldersData.length) {
-          foldersData = parsed.foldersData;
-          renderFolders();
-          const totalTracks = foldersData.reduce(
-            (sum, f) => sum + Number(f.trackCount || (f.tracks ? f.tracks.length : 0)),
-            0
-          );
-          setStatus(`Restored ${foldersData.length} folders (${totalTracks} tracks).`);
-        }
-
-        if (Array.isArray(parsed.activeFolderTracks) && parsed.activeFolderTracks.length) {
-          activeFolderTracks = parsed.activeFolderTracks;
-          activeFolderName = parsed.activeFolderName || "Folder";
-        }
-
-        if (Array.isArray(parsed.currentQueue) && parsed.currentQueue.length && typeof parsed.currentIndex === "number") {
-          const idx = Math.max(0, Math.min(parsed.currentIndex, parsed.currentQueue.length - 1));
-          const track = parsed.currentQueue[idx];
-          if (track && track.uri) {
-            currentQueue = parsed.currentQueue;
-            currentIndex = idx;
-            pendingRestorePosition = typeof parsed.positionSec === "number" && isFinite(parsed.positionSec)
-              ? Math.max(0, parsed.positionSec)
-              : 0;
-
-            nowTitle.textContent = track.name || "Untitled Track";
-            nowFolder.textContent = track.folder || "Music";
-            currentTimeText.textContent = formatTime(pendingRestorePosition);
-            durationText.textContent = "0:00";
-
-            syncMediaSessionMetadata(track);
-            audioPlayer.src = toPlayableSrc(track.uri);
-            audioPlayer.load();
-            playPauseBtn.textContent = "Play";
-            if (tracksSection.style.display !== "none") {
-              renderTracksList();
+        const { plugins } = getCapacitorPlugins();
+        const FolderReader = plugins.FolderReader;
+        if (FolderReader && typeof FolderReader.loadStateNative === "function") {
+          const nativeRes = await FolderReader.loadStateNative();
+          const nativeJson = nativeRes && typeof nativeRes.stateJson === "string" ? nativeRes.stateJson : "";
+          if (nativeJson) {
+            writeBrowserStorage(nativeJson);
+            const parsedNative = JSON.parse(nativeJson);
+            if (applyParsedState(parsedNative)) {
+              return;
             }
           }
         }
+      } catch (_) {}
+
+      try {
+        const raw = readBrowserStorage();
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        applyParsedState(parsed);
       } catch (_) {}
     }
 
@@ -972,7 +1001,7 @@
       } catch (_) {}
     }
 
-    function updateEqGains() {
+    function updateEqGains(shouldSave = true) {
       EQ_CONFIG.forEach((_, idx) => {
         const val = Number(eqSliders[idx].value);
         eqVals[idx].textContent = (val > 0 ? "+" : "") + val + " dB";
@@ -980,7 +1009,9 @@
           eqFilters[idx].gain.value = val;
         }
       });
-      savePlayerState();
+      if (shouldSave) {
+        savePlayerState();
+      }
     }
 
     function formatTime(sec) {
@@ -1253,11 +1284,11 @@
       eqSliders.forEach((slider) => {
         slider.value = 0;
       });
-      updateEqGains();
+      updateEqGains(true);
     });
 
     eqSliders.forEach((slider) => {
-      slider.addEventListener("input", updateEqGains);
+      slider.addEventListener("input", () => updateEqGains(true));
     });
 
     seekBar.addEventListener("input", () => {
@@ -1409,7 +1440,7 @@
     setupMediaSessionHandlers();
     updateShuffleUI();
     updateLoopUI();
-    updateEqGains();
+    updateEqGains(false);
     loadSavedState();
   </script>
 </body>
