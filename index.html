@@ -104,6 +104,9 @@
       color: var(--text);
       font-weight: 600;
       text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .folder-chips {
@@ -112,6 +115,7 @@
       overflow-x: auto;
       padding-bottom: 2px;
       scrollbar-width: none;
+      min-height: 36px;
     }
 
     .folder-chips::-webkit-scrollbar {
@@ -170,6 +174,14 @@
       flex: 1;
       overflow-y: auto;
       padding-bottom: 12px;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 28px 10px;
+      text-align: center;
+      line-height: 1.5;
     }
 
     .track-row {
@@ -308,7 +320,7 @@
       width: 100%;
       height: 4px;
       border-radius: 999px;
-      background: linear-gradient(to right, var(--accent) 35%, #343b4a 35%);
+      background: linear-gradient(to right, var(--accent) 0%, #343b4a 0%);
       outline: none;
       cursor: pointer;
     }
@@ -394,6 +406,10 @@
       height: 24px;
       fill: currentColor;
     }
+
+    .hidden-input {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -417,9 +433,12 @@
         </button>
       </div>
 
+      <input id="folderInput" class="hidden-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" webkitdirectory directory multiple />
+      <input id="songInput" class="hidden-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple />
+
       <div class="folder-meta-row">
         <span class="folder-meta-label">Loaded Folders</span>
-        <span id="chosenStatus" class="folder-chosen-text">Folder B is Chosen (9 tracks)</span>
+        <span id="chosenStatus" class="folder-chosen-text">No folder chosen yet</span>
       </div>
 
       <div id="folderChips" class="folder-chips"></div>
@@ -429,15 +448,19 @@
     <section class="playlist-section">
       <div class="playlist-header">
         <div class="playlist-title">PLAYLIST</div>
-        <div id="playlistCount" class="playlist-count">9 tracks</div>
+        <div id="playlistCount" class="playlist-count">0 tracks</div>
       </div>
-      <div id="trackList" class="track-list"></div>
+      <div id="trackList" class="track-list">
+        <div class="empty-state">
+          Tap <strong>CHOOSE FOLDER</strong> to load a music folder or <strong>CHOOSE SONG</strong> to pick a single song.
+        </div>
+      </div>
     </section>
 
     <!-- BOTTOM: EQUALIZER + SEEK BAR + TRANSPORT -->
     <section class="bottom-dock">
       <div class="eq-row">
-        <div id="nowPlayingLabel" class="now-label">Playing: song 1</div>
+        <div id="nowPlayingLabel" class="now-label">Nothing playing</div>
         <button id="eqBtn" class="eq-btn" type="button">
           <svg viewBox="0 0 24 24">
             <line x1="4" y1="21" x2="4" y2="14" />
@@ -455,10 +478,10 @@
       </div>
 
       <div class="seek-wrap">
-        <input id="seekBar" class="seek-bar" type="range" min="0" max="100" value="35" />
+        <input id="seekBar" class="seek-bar" type="range" min="0" max="100" step="0.1" value="0" />
         <div class="time-row">
-          <span id="currentTime">01:24</span>
-          <span id="totalTime">04:12</span>
+          <span id="currentTime">00:00</span>
+          <span id="totalTime">00:00</span>
         </div>
       </div>
 
@@ -481,11 +504,11 @@
         </button>
 
         <button id="playPauseBtn" class="play-circle" type="button" title="Play / Pause">
-          <svg id="pauseIcon" viewBox="0 0 24 24">
+          <svg id="pauseIcon" viewBox="0 0 24 24" style="display:none;">
             <rect x="6" y="4" width="4" height="16" rx="1" />
             <rect x="14" y="4" width="4" height="16" rx="1" />
           </svg>
-          <svg id="playIcon" viewBox="0 0 24 24" style="display:none; margin-left:2px;">
+          <svg id="playIcon" viewBox="0 0 24 24" style="margin-left:2px;">
             <polygon points="6 4 20 12 6 20 6 4" />
           </svg>
         </button>
@@ -509,80 +532,181 @@
     </section>
   </div>
 
-  <script>
-    const sampleFolders = {
-      A: [
-        { title: 'Track A1', folder: 'Folder A', duration: '03:45' },
-        { title: 'Track A2', folder: 'Folder A', duration: '04:10' },
-        { title: 'Track A3', folder: 'Folder A', duration: '03:28' }
-      ],
-      B: [
-        { title: 'song 1', folder: 'Folder B', duration: '04:12' },
-        { title: 'Song 2', folder: 'Folder B', duration: '03:55' },
-        { title: 'song 3', folder: 'Folder B', duration: '05:22' },
-        { title: 'song 4', folder: 'Folder B', duration: '04:40' },
-        { title: 'song 5', folder: 'Folder B', duration: '04:15' },
-        { title: 'song 6', folder: 'Folder B', duration: '06:01' },
-        { title: 'song 7', folder: 'Folder B', duration: '03:22' },
-        { title: 'song 8', folder: 'Folder B', duration: '05:08' },
-        { title: 'song 9', folder: 'Folder B', duration: '03:45' }
-      ],
-      C: [
-        { title: 'Track C1', folder: 'Folder C', duration: '04:05' },
-        { title: 'Track C2', folder: 'Folder C', duration: '03:50' }
-      ],
-      D: [
-        { title: 'Track D1', folder: 'Folder D', duration: '05:12' }
-      ],
-      E: [
-        { title: 'Track E1', folder: 'Folder E', duration: '04:33' },
-        { title: 'Track E2', folder: 'Folder E', duration: '03:19' }
-      ]
-    };
+  <audio id="audioEl"></audio>
 
-    let activeFolder = 'B';
-    let playingIndex = 0;
-    let isPlaying = true;
-    let shuffleOn = false;
-    let repeatOn = false;
+  <script>
+    const audioEl = document.getElementById('audioEl');
+    const chooseFolderBtn = document.getElementById('chooseFolderBtn');
+    const chooseSongBtn = document.getElementById('chooseSongBtn');
+    const folderInput = document.getElementById('folderInput');
+    const songInput = document.getElementById('songInput');
 
     const folderChipsEl = document.getElementById('folderChips');
     const chosenStatusEl = document.getElementById('chosenStatus');
     const playlistCountEl = document.getElementById('playlistCount');
     const trackListEl = document.getElementById('trackList');
     const nowPlayingLabelEl = document.getElementById('nowPlayingLabel');
+    const currentTimeEl = document.getElementById('currentTime');
     const totalTimeEl = document.getElementById('totalTime');
     const seekBarEl = document.getElementById('seekBar');
+
     const playPauseBtn = document.getElementById('playPauseBtn');
     const playIcon = document.getElementById('playIcon');
     const pauseIcon = document.getElementById('pauseIcon');
     const shuffleBtn = document.getElementById('shuffleBtn');
     const repeatBtn = document.getElementById('repeatBtn');
+    const eqBtn = document.getElementById('eqBtn');
 
-    function renderFolders() {
+    const audioExtRegex = /\.(mp3|m4a|wav|ogg|flac|aac|opus|wma)$/i;
+
+    // foldersMap: folderName -> array of track objects
+    const foldersMap = new Map();
+    let activeFolderKey = '';
+    let playlistTracks = [];
+    let playingIndex = -1;
+    let shuffleOn = false;
+    let repeatOn = false;
+    let isSeeking = false;
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const mins = Math.floor(sec / 60);
+      const rem = Math.floor(sec % 60);
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function cleanTitle(fileName) {
+      return fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    }
+
+    function getFolderNameFromFile(file) {
+      const rel = file.webkitRelativePath || '';
+      if (rel.includes('/')) {
+        const parts = rel.split('/');
+        parts.pop();
+        return parts[parts.length - 1] || parts.join('/') || 'Folder';
+      }
+      return 'Single Songs';
+    }
+
+    function addOrUpdateFolder(folderName, newTracks, sortTracks = true) {
+      const existing = foldersMap.get(folderName) || [];
+      for (const oldTrack of existing) {
+        if (oldTrack.url) URL.revokeObjectURL(oldTrack.url);
+      }
+
+      const list = newTracks.slice();
+      if (sortTracks) {
+        list.sort((a, b) => a.title.localeCompare(b.title));
+      }
+      foldersMap.set(folderName, list);
+    }
+
+    function handleFolderFiles(fileList) {
+      const files = Array.from(fileList || []).filter(
+        (f) => f.type.startsWith('audio/') || audioExtRegex.test(f.name)
+      );
+      if (!files.length) {
+        chosenStatusEl.textContent = 'No MP3/audio files in folder';
+        return;
+      }
+
+      const grouped = new Map();
+      for (const file of files) {
+        const folderName = getFolderNameFromFile(file);
+        if (!grouped.has(folderName)) grouped.set(folderName, []);
+        grouped.get(folderName).push({
+          title: cleanTitle(file.name),
+          folder: folderName,
+          url: URL.createObjectURL(file),
+          durationText: '--:--'
+        });
+      }
+
+      let lastFolder = '';
+      for (const [folderName, tracks] of grouped.entries()) {
+        addOrUpdateFolder(folderName, tracks, true);
+        lastFolder = folderName;
+      }
+
+      activeFolderKey = lastFolder;
+      playlistTracks = (foldersMap.get(activeFolderKey) || []).slice();
+      renderFolderChips();
+      renderPlaylist();
+      if (playlistTracks.length) {
+        playTrackAt(0);
+      }
+    }
+
+    function handleSingleSongs(fileList) {
+      const files = Array.from(fileList || []).filter(
+        (f) => f.type.startsWith('audio/') || audioExtRegex.test(f.name)
+      );
+      if (!files.length) {
+        chosenStatusEl.textContent = 'No audio file selected';
+        return;
+      }
+
+      const singleTracks = files.map((file) => ({
+        title: cleanTitle(file.name),
+        folder: 'Selected Song',
+        url: URL.createObjectURL(file),
+        durationText: '--:--'
+      }));
+
+      const label = singleTracks.length === 1
+        ? singleTracks[0].title
+        : `${singleTracks.length} Songs`;
+
+      activeFolderKey = 'Selected Song';
+      playlistTracks = singleTracks;
+      chosenStatusEl.textContent = `${label} is Chosen (${playlistTracks.length} tracks)`;
+      renderFolderChips();
+      renderPlaylist();
+      playTrackAt(0);
+    }
+
+    function renderFolderChips() {
       folderChipsEl.innerHTML = '';
-      Object.keys(sampleFolders).forEach((key) => {
+      const keys = Array.from(foldersMap.keys());
+      keys.forEach((key) => {
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'chip' + (key === activeFolder ? ' active' : '');
+        chip.className = 'chip' + (key === activeFolderKey ? ' active' : '');
         chip.textContent = key;
         chip.addEventListener('click', () => {
-          activeFolder = key;
-          playingIndex = 0;
-          renderFolders();
+          activeFolderKey = key;
+          playlistTracks = (foldersMap.get(key) || []).slice();
+          playingIndex = -1;
+          renderFolderChips();
           renderPlaylist();
+          if (playlistTracks.length) {
+            playTrackAt(0);
+          }
         });
         folderChipsEl.appendChild(chip);
       });
     }
 
     function renderPlaylist() {
-      const tracks = sampleFolders[activeFolder] || [];
-      chosenStatusEl.textContent = `Folder ${activeFolder} is Chosen (${tracks.length} tracks)`;
-      playlistCountEl.textContent = `${tracks.length} tracks`;
+      if (activeFolderKey && activeFolderKey !== 'Selected Song') {
+        chosenStatusEl.textContent = `Folder ${activeFolderKey} is Chosen (${playlistTracks.length} tracks)`;
+      } else if (!activeFolderKey) {
+        chosenStatusEl.textContent = 'No folder chosen yet';
+      }
+
+      playlistCountEl.textContent = `${playlistTracks.length} tracks`;
       trackListEl.innerHTML = '';
 
-      tracks.forEach((track, idx) => {
+      if (!playlistTracks.length) {
+        trackListEl.innerHTML = `
+          <div class="empty-state">
+            Tap <strong>CHOOSE FOLDER</strong> to load a music folder or <strong>CHOOSE SONG</strong> to pick a single song.
+          </div>`;
+        return;
+      }
+
+      playlistTracks.forEach((track, idx) => {
         const isCurrent = idx === playingIndex;
         const row = document.createElement('div');
         row.className = 'track-row' + (isCurrent ? ' playing' : '');
@@ -594,51 +718,111 @@
         row.innerHTML = `
           <div class="track-index">${indexHtml}</div>
           <div class="track-info">
-            <div class="track-name">${track.title}</div>
-            <div class="track-sub">${track.folder}</div>
+            <div class="track-name">${escapeHtml(track.title)}</div>
+            <div class="track-sub">${escapeHtml(track.folder)}</div>
           </div>
-          <div class="track-duration">${track.duration}</div>
+          <div class="track-duration">${track.durationText}</div>
         `;
 
         row.addEventListener('click', () => {
-          playingIndex = idx;
-          isPlaying = true;
-          updatePlayState();
-          renderPlaylist();
+          playTrackAt(idx);
         });
 
         trackListEl.appendChild(row);
       });
+    }
 
-      const currentTrack = tracks[playingIndex];
-      if (currentTrack) {
-        nowPlayingLabelEl.textContent = `Playing: ${currentTrack.title}`;
-        totalTimeEl.textContent = currentTrack.duration;
+    function playTrackAt(index) {
+      if (!playlistTracks.length) return;
+      if (index < 0) index = playlistTracks.length - 1;
+      if (index >= playlistTracks.length) index = 0;
+
+      playingIndex = index;
+      const track = playlistTracks[playingIndex];
+      audioEl.src = track.url;
+      audioEl.play().catch(() => {});
+      nowPlayingLabelEl.textContent = `Playing: ${track.title}`;
+      currentTimeEl.textContent = '00:00';
+      totalTimeEl.textContent = track.durationText;
+      updateSeekVisual(0);
+      renderPlaylist();
+    }
+
+    function getNextIndex() {
+      if (!playlistTracks.length) return -1;
+      if (shuffleOn && playlistTracks.length > 1) {
+        let next = Math.floor(Math.random() * playlistTracks.length);
+        if (next === playingIndex) {
+          next = (playingIndex + 1) % playlistTracks.length;
+        }
+        return next;
       }
+      return (playingIndex + 1) % playlistTracks.length;
     }
 
-    function updatePlayState() {
-      pauseIcon.style.display = isPlaying ? 'block' : 'none';
-      playIcon.style.display = isPlaying ? 'none' : 'block';
+    function updateSeekVisual(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      seekBarEl.value = clamped;
+      seekBarEl.style.background = `linear-gradient(to right, var(--accent) ${clamped}%, #343b4a ${clamped}%)`;
     }
+
+    function syncPlayIcon() {
+      const playing = !audioEl.paused && !audioEl.ended;
+      pauseIcon.style.display = playing ? 'block' : 'none';
+      playIcon.style.display = playing ? 'none' : 'block';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    chooseFolderBtn.addEventListener('click', () => {
+      folderInput.value = '';
+      folderInput.click();
+    });
+
+    chooseSongBtn.addEventListener('click', () => {
+      songInput.value = '';
+      songInput.click();
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length) {
+        handleFolderFiles(e.target.files);
+      }
+    });
+
+    songInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length) {
+        handleSingleSongs(e.target.files);
+      }
+    });
 
     playPauseBtn.addEventListener('click', () => {
-      isPlaying = !isPlaying;
-      updatePlayState();
+      if (!playlistTracks.length) return;
+      if (playingIndex === -1) {
+        playTrackAt(0);
+        return;
+      }
+      if (audioEl.paused) {
+        audioEl.play().catch(() => {});
+      } else {
+        audioEl.pause();
+      }
     });
 
     document.getElementById('prevBtn').addEventListener('click', () => {
-      const tracks = sampleFolders[activeFolder] || [];
-      if (!tracks.length) return;
-      playingIndex = (playingIndex - 1 + tracks.length) % tracks.length;
-      renderPlaylist();
+      if (!playlistTracks.length) return;
+      playTrackAt(playingIndex - 1);
     });
 
     document.getElementById('nextBtn').addEventListener('click', () => {
-      const tracks = sampleFolders[activeFolder] || [];
-      if (!tracks.length) return;
-      playingIndex = (playingIndex + 1) % tracks.length;
-      renderPlaylist();
+      if (!playlistTracks.length) return;
+      playTrackAt(getNextIndex());
     });
 
     shuffleBtn.addEventListener('click', () => {
@@ -649,17 +833,56 @@
 
     repeatBtn.addEventListener('click', () => {
       repeatOn = !repeatOn;
+      audioEl.loop = repeatOn;
       repeatBtn.classList.toggle('active', repeatOn);
       repeatBtn.classList.toggle('muted', !repeatOn);
     });
 
     seekBarEl.addEventListener('input', (e) => {
-      const val = e.target.value;
-      seekBarEl.style.background = `linear-gradient(to right, var(--accent) ${val}%, #343b4a ${val}%)`;
+      isSeeking = true;
+      const pct = Number(e.target.value);
+      updateSeekVisual(pct);
+      if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        currentTimeEl.textContent = formatTime((pct / 100) * audioEl.duration);
+      }
     });
 
-    renderFolders();
-    renderPlaylist();
+    seekBarEl.addEventListener('change', (e) => {
+      const pct = Number(e.target.value);
+      if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        audioEl.currentTime = (pct / 100) * audioEl.duration;
+      }
+      isSeeking = false;
+    });
+
+    audioEl.addEventListener('loadedmetadata', () => {
+      const durText = formatTime(audioEl.duration);
+      totalTimeEl.textContent = durText;
+      if (playlistTracks[playingIndex]) {
+        playlistTracks[playingIndex].durationText = durText;
+        renderPlaylist();
+      }
+    });
+
+    audioEl.addEventListener('timeupdate', () => {
+      if (isSeeking || !Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+      currentTimeEl.textContent = formatTime(audioEl.currentTime);
+      updateSeekVisual((audioEl.currentTime / audioEl.duration) * 100);
+    });
+
+    audioEl.addEventListener('play', syncPlayIcon);
+    audioEl.addEventListener('pause', syncPlayIcon);
+
+    audioEl.addEventListener('ended', () => {
+      syncPlayIcon();
+      if (!repeatOn && playlistTracks.length > 0) {
+        playTrackAt(getNextIndex());
+      }
+    });
+
+    eqBtn.addEventListener('click', () => {
+      chosenStatusEl.textContent = '5-Band Equalizer coming next step';
+    });
   </script>
 </body>
 </html>
