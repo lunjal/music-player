@@ -60,6 +60,8 @@ jobs:
           desired_perms = [
               ("android.permission.READ_MEDIA_AUDIO", None),
               ("android.permission.READ_EXTERNAL_STORAGE", "32"),
+              ("android.permission.FOREGROUND_SERVICE", None),
+              ("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK", None),
           ]
 
           existing_names = {
