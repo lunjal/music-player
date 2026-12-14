@@ -72,16 +72,6 @@
       flex-shrink: 0;
     }
 
-    .app-title {
-      font-size: 18.2px;
-      font-weight: 700;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     button.info-q-btn {
       background: var(--surface-2);
       color: var(--muted);
@@ -496,7 +486,6 @@
     <div class="top-row">
       <div class="brand">
         <span class="brand-dot"></span>
-        <div class="app-title">FOLDERS</div>
         <button id="infoBtn" class="info-q-btn" type="button" title="About" aria-label="About">?</button>
       </div>
       <div class="actions">
@@ -695,6 +684,77 @@
     let audioCtx = null;
     let eqFilters = [];
     let eqConnected = false;
+    let nativeActionListenerAttached = false;
+
+    function getCapacitorPlugins() {
+      const cap = window.Capacitor;
+      const plugins = cap && cap.Plugins ? cap.Plugins : {};
+      return { cap, plugins };
+    }
+
+    function pushNativePlaybackNotification(forceStop = false) {
+      const { plugins } = getCapacitorPlugins();
+      const FolderReader = plugins.FolderReader;
+      if (!FolderReader) return;
+
+      const track = currentIndex >= 0 && Array.isArray(currentQueue) ? currentQueue[currentIndex] : null;
+      if (forceStop || !track || !audioPlayer.src) {
+        if (typeof FolderReader.stopPlaybackNotification === "function") {
+          FolderReader.stopPlaybackNotification().catch(() => {});
+        }
+        return;
+      }
+
+      if (typeof FolderReader.updatePlaybackNotification === "function") {
+        FolderReader.updatePlaybackNotification({
+          title: track.name || "Untitled Track",
+          folder: track.folder || "Music",
+          isPlaying: !audioPlayer.paused
+        }).catch(() => {});
+      }
+    }
+
+    function triggerPlayPauseFromSystem() {
+      if (!audioPlayer.src) return;
+      initEqualizer();
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      if (audioPlayer.paused) {
+        audioPlayer.play().catch(() => {});
+      } else {
+        audioPlayer.pause();
+      }
+    }
+
+    function attachNativeMediaActionListener() {
+      if (nativeActionListenerAttached) return;
+      const { plugins } = getCapacitorPlugins();
+      const FolderReader = plugins.FolderReader;
+      if (!FolderReader || typeof FolderReader.addListener !== "function") return;
+
+      try {
+        FolderReader.addListener("mediaAction", (data) => {
+          const action = data && data.action ? String(data.action) : "";
+          if (action === "play") {
+            if (audioPlayer.src && audioPlayer.paused) {
+              triggerPlayPauseFromSystem();
+            }
+          } else if (action === "pause") {
+            if (!audioPlayer.paused) {
+              audioPlayer.pause();
+            }
+          } else if (action === "toggle") {
+            triggerPlayPauseFromSystem();
+          } else if (action === "prev") {
+            prevBtn.click();
+          } else if (action === "next") {
+            nextBtn.click();
+          }
+        });
+        nativeActionListenerAttached = true;
+      } catch (_) {}
+    }
 
     function syncMediaSessionMetadata(track) {
       if (!("mediaSession" in navigator) || !track) return;
@@ -800,12 +860,6 @@
       statusText.classList.toggle("error", Boolean(isError));
     }
 
-    function getCapacitorPlugins() {
-      const cap = window.Capacitor;
-      const plugins = cap && cap.Plugins ? cap.Plugins : {};
-      return { cap, plugins };
-    }
-
     function toPlayableSrc(uri) {
       const { cap } = getCapacitorPlugins();
       if (!uri) return "";
@@ -840,6 +894,7 @@
       currentIndex = index;
       const track = currentQueue[currentIndex];
 
+      attachNativeMediaActionListener();
       nowTitle.textContent = track.name || "Untitled Track";
       nowFolder.textContent = track.folder || "Music";
       seekBar.value = 0;
@@ -856,6 +911,7 @@
       audioPlayer.play().then(() => {
         playPauseBtn.textContent = "Pause";
         syncMediaSessionState();
+        pushNativePlaybackNotification(false);
       }).catch((err) => {
         setStatus("Playback error: " + (err && err.message ? err.message : String(err)), true);
       });
@@ -950,6 +1006,7 @@
     }
 
     async function handleScanFolders() {
+      attachNativeMediaActionListener();
       const { plugins } = getCapacitorPlugins();
       const FolderReader = plugins.FolderReader;
 
@@ -979,6 +1036,7 @@
     }
 
     async function handleChooseSong() {
+      attachNativeMediaActionListener();
       const { plugins } = getCapacitorPlugins();
       const FilePicker = plugins.FilePicker;
 
@@ -1125,12 +1183,14 @@
         audioCtx.resume().catch(() => {});
       }
       syncMediaSessionState();
+      pushNativePlaybackNotification(false);
       if (tracksSection.style.display !== "none") renderTracksList();
     });
 
     audioPlayer.addEventListener("pause", () => {
       playPauseBtn.textContent = "Play";
       syncMediaSessionState();
+      pushNativePlaybackNotification(false);
       if (tracksSection.style.display !== "none") renderTracksList();
     });
 
@@ -1147,19 +1207,25 @@
         seekBar.value = 0;
         currentTimeText.textContent = "0:00";
         syncMediaSessionState();
+        pushNativePlaybackNotification(true);
       }
     });
 
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
+        attachNativeMediaActionListener();
         if (audioCtx && audioCtx.state === "suspended" && !audioPlayer.paused) {
           audioCtx.resume().catch(() => {});
         }
         syncMediaSessionState();
+        if (!audioPlayer.paused || audioPlayer.src) {
+          pushNativePlaybackNotification(false);
+        }
         if (tracksSection.style.display !== "none") renderTracksList();
       }
     });
 
+    attachNativeMediaActionListener();
     setupMediaSessionHandlers();
     updateShuffleUI();
     updateLoopUI();
