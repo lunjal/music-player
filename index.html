@@ -82,6 +82,29 @@
       text-overflow: ellipsis;
     }
 
+    button.info-q-btn {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      width: 24px;
+      height: 24px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    button.info-q-btn:active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
     .actions {
       display: flex;
       gap: 10px;
@@ -431,6 +454,41 @@
       font-weight: 700;
       margin-left: 2px;
     }
+
+    /* Copyright Modal */
+    .info-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .info-backdrop.open {
+      display: flex;
+    }
+
+    .info-card {
+      width: 100%;
+      max-width: 320px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+    }
+
+    .info-copy {
+      font-size: 15.7px;
+      font-weight: 600;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -439,6 +497,7 @@
       <div class="brand">
         <span class="brand-dot"></span>
         <div class="app-title">FOLDERS</div>
+        <button id="infoBtn" class="info-q-btn" type="button" title="About" aria-label="About">?</button>
       </div>
       <div class="actions">
         <button id="scanBtn" class="btn primary" type="button">FOLDERS</button>
@@ -447,6 +506,13 @@
     </div>
     <div id="statusText" class="status-line">Tap FOLDERS to scan or Choose Song to pick a file.</div>
   </header>
+
+  <div id="infoModal" class="info-backdrop" role="dialog" aria-modal="true" aria-label="Copyright Info">
+    <div class="info-card">
+      <div class="info-copy">© 2026 Lunjal Shakya</div>
+      <button id="closeInfoBtn" class="btn primary" type="button">Close</button>
+    </div>
+  </div>
 
   <main>
     <section id="foldersSection">
@@ -572,6 +638,10 @@
   <audio id="audioPlayer" preload="metadata" crossorigin="anonymous"></audio>
 
   <script>
+    const infoBtn = document.getElementById("infoBtn");
+    const infoModal = document.getElementById("infoModal");
+    const closeInfoBtn = document.getElementById("closeInfoBtn");
+
     const scanBtn = document.getElementById("scanBtn");
     const pickBtn = document.getElementById("pickBtn");
     const statusText = document.getElementById("statusText");
@@ -625,6 +695,58 @@
     let audioCtx = null;
     let eqFilters = [];
     let eqConnected = false;
+
+    function syncMediaSessionMetadata(track) {
+      if (!("mediaSession" in navigator) || !track) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.name || "Untitled Track",
+          artist: track.folder || "Music",
+          album: "Serial Music Player"
+        });
+      } catch (_) {}
+    }
+
+    function syncMediaSessionState() {
+      if (!("mediaSession" in navigator)) return;
+      try {
+        navigator.mediaSession.playbackState = audioPlayer.paused ? "paused" : "playing";
+        if (isFinite(audioPlayer.duration) && audioPlayer.duration > 0 && "setPositionState" in navigator.mediaSession) {
+          navigator.mediaSession.setPositionState({
+            duration: audioPlayer.duration,
+            playbackRate: audioPlayer.playbackRate || 1.0,
+            position: Math.min(audioPlayer.currentTime || 0, audioPlayer.duration)
+          });
+        }
+      } catch (_) {}
+    }
+
+    function setupMediaSessionHandlers() {
+      if (!("mediaSession" in navigator)) return;
+      try {
+        navigator.mediaSession.setActionHandler("play", () => {
+          if (!audioPlayer.src) return;
+          initEqualizer();
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          audioPlayer.play().catch(() => {});
+        });
+        navigator.mediaSession.setActionHandler("pause", () => {
+          audioPlayer.pause();
+        });
+        navigator.mediaSession.setActionHandler("previoustrack", () => {
+          prevBtn.click();
+        });
+        navigator.mediaSession.setActionHandler("nexttrack", () => {
+          nextBtn.click();
+        });
+        navigator.mediaSession.setActionHandler("seekto", (details) => {
+          if (details && typeof details.seekTime === "number" && isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
+            audioPlayer.currentTime = Math.max(0, Math.min(details.seekTime, audioPlayer.duration));
+            syncMediaSessionState();
+          }
+        });
+      } catch (_) {}
+    }
 
     function initEqualizer() {
       if (eqConnected) return;
@@ -729,9 +851,11 @@
         audioCtx.resume().catch(() => {});
       }
 
+      syncMediaSessionMetadata(track);
       audioPlayer.src = toPlayableSrc(track.uri);
       audioPlayer.play().then(() => {
         playPauseBtn.textContent = "Pause";
+        syncMediaSessionState();
       }).catch((err) => {
         setStatus("Playback error: " + (err && err.message ? err.message : String(err)), true);
       });
@@ -887,6 +1011,20 @@
       }
     }
 
+    infoBtn.addEventListener("click", () => {
+      infoModal.classList.add("open");
+    });
+
+    closeInfoBtn.addEventListener("click", () => {
+      infoModal.classList.remove("open");
+    });
+
+    infoModal.addEventListener("click", (e) => {
+      if (e.target === infoModal) {
+        infoModal.classList.remove("open");
+      }
+    });
+
     scanBtn.addEventListener("click", handleScanFolders);
     pickBtn.addEventListener("click", handleChooseSong);
 
@@ -933,6 +1071,7 @@
     seekBar.addEventListener("change", () => {
       if (isFinite(audioPlayer.duration) && audioPlayer.duration > 0) {
         audioPlayer.currentTime = (Number(seekBar.value) / 100) * audioPlayer.duration;
+        syncMediaSessionState();
       }
       isSeeking = false;
     });
@@ -954,6 +1093,7 @@
       if (!currentQueue.length) return;
       if (audioPlayer.currentTime > 3) {
         audioPlayer.currentTime = 0;
+        syncMediaSessionState();
         return;
       }
       const prevIdx = getNextIndex(-1);
@@ -968,6 +1108,7 @@
 
     audioPlayer.addEventListener("loadedmetadata", () => {
       durationText.textContent = formatTime(audioPlayer.duration);
+      syncMediaSessionState();
     });
 
     audioPlayer.addEventListener("timeupdate", () => {
@@ -980,11 +1121,16 @@
 
     audioPlayer.addEventListener("play", () => {
       playPauseBtn.textContent = "Pause";
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      syncMediaSessionState();
       if (tracksSection.style.display !== "none") renderTracksList();
     });
 
     audioPlayer.addEventListener("pause", () => {
       playPauseBtn.textContent = "Play";
+      syncMediaSessionState();
       if (tracksSection.style.display !== "none") renderTracksList();
     });
 
@@ -1000,9 +1146,21 @@
         playPauseBtn.textContent = "Play";
         seekBar.value = 0;
         currentTimeText.textContent = "0:00";
+        syncMediaSessionState();
       }
     });
 
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        if (audioCtx && audioCtx.state === "suspended" && !audioPlayer.paused) {
+          audioCtx.resume().catch(() => {});
+        }
+        syncMediaSessionState();
+        if (tracksSection.style.display !== "none") renderTracksList();
+      }
+    });
+
+    setupMediaSessionHandlers();
     updateShuffleUI();
     updateLoopUI();
     updateEqGains();
