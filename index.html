@@ -233,7 +233,6 @@
       padding: 22px 4.4px;
     }
 
-    /* Vertical 5-Band Equalizer Drawer */
     .eq-panel {
       position: fixed;
       left: 12px;
@@ -325,7 +324,6 @@
       margin-top: -6.3px;
     }
 
-    /* Vertical slider styling */
     .v-slider-wrap {
       height: 132px;
       width: 40px;
@@ -359,7 +357,6 @@
       margin-left: -6.3px;
     }
 
-    /* Bottom Docked Player */
     .player-bar {
       position: fixed;
       left: 0;
@@ -445,7 +442,6 @@
       margin-left: 2px;
     }
 
-    /* Copyright Modal */
     .info-backdrop {
       position: fixed;
       inset: 0;
@@ -627,7 +623,8 @@
   <audio id="audioPlayer" preload="metadata" crossorigin="anonymous"></audio>
 
   <script>
-    const STORAGE_KEY = "serial_music_player_state_v1";
+    const STORAGE_KEY = "serial_music_player_state_v2";
+    const FALLBACK_NAME = "#serial_music_player_state_v2=";
 
     const infoBtn = document.getElementById("infoBtn");
     const infoModal = document.getElementById("infoModal");
@@ -680,7 +677,6 @@
     let activeFolderName = "";
     let isSeeking = false;
     let shuffleEnabled = false;
-    // loopMode: 0 = OFF, 1 = ALL (loop current queue), 2 = ONE (loop current track)
     let loopMode = 0;
 
     let pendingRestorePosition = 0;
@@ -695,6 +691,47 @@
       const cap = window.Capacitor;
       const plugins = cap && cap.Plugins ? cap.Plugins : {};
       return { cap, plugins };
+    }
+
+    function writeStorageValue(serialized) {
+      let wrote = false;
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+        wrote = true;
+      } catch (_) {}
+
+      try {
+        sessionStorage.setItem(STORAGE_KEY, serialized);
+      } catch (_) {}
+
+      try {
+        const encoded = encodeURIComponent(serialized);
+        if (encoded.length < 250000) {
+          window.name = FALLBACK_NAME + encoded;
+        }
+      } catch (_) {}
+
+      return wrote;
+    }
+
+    function readStorageValue() {
+      try {
+        const fromLocal = localStorage.getItem(STORAGE_KEY);
+        if (fromLocal) return fromLocal;
+      } catch (_) {}
+
+      try {
+        const fromSession = sessionStorage.getItem(STORAGE_KEY);
+        if (fromSession) return fromSession;
+      } catch (_) {}
+
+      try {
+        if (typeof window.name === "string" && window.name.startsWith(FALLBACK_NAME)) {
+          return decodeURIComponent(window.name.slice(FALLBACK_NAME.length));
+        }
+      } catch (_) {}
+
+      return null;
     }
 
     function savePlayerState(overridePositionSec = null) {
@@ -717,13 +754,13 @@
           loopMode,
           eqGains
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeStorageValue(JSON.stringify(state));
       } catch (_) {}
     }
 
     function loadSavedState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = readStorageValue();
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object") return;
