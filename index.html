@@ -29,10 +29,11 @@
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 16.5px;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding-bottom: calc(200px + var(--safe-bottom));
+      padding-bottom: calc(222px + var(--safe-bottom));
     }
 
     header.top-bar {
@@ -42,37 +43,37 @@
       background: rgba(8, 8, 10, 0.96);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
-      padding-top: calc(46px + var(--safe-top));
-      padding-left: 15px;
-      padding-right: 15px;
-      padding-bottom: 11px;
-      min-height: calc(59px + var(--safe-top));
+      padding-top: calc(51px + var(--safe-top));
+      padding-left: 16.5px;
+      padding-right: 16.5px;
+      padding-bottom: 12.1px;
+      min-height: calc(65px + var(--safe-top));
     }
 
     .top-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 9px;
+      gap: 10px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       min-width: 0;
     }
 
     .brand-dot {
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: var(--accent);
       flex-shrink: 0;
     }
 
     .app-title {
-      font-size: 16.5px;
+      font-size: 18.2px;
       font-weight: 700;
       letter-spacing: 0.7px;
       text-transform: uppercase;
@@ -83,7 +84,7 @@
 
     .actions {
       display: flex;
-      gap: 9px;
+      gap: 10px;
       flex-shrink: 0;
     }
 
@@ -91,16 +92,17 @@
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 9px 13px;
-      font-size: 13.2px;
+      border-radius: 10px;
+      padding: 10px 14.3px;
+      min-height: 40px;
+      font-size: 14.5px;
       font-weight: 600;
       letter-spacing: 0.4px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 6.6px;
     }
 
     button.btn.primary {
@@ -120,8 +122,8 @@
     }
 
     .status-line {
-      margin-top: 9px;
-      font-size: 13.2px;
+      margin-top: 10px;
+      font-size: 14.5px;
       color: var(--muted);
       word-break: break-word;
     }
@@ -131,21 +133,21 @@
     }
 
     main {
-      padding: 13px 15px;
+      padding: 14.3px 16.5px;
       display: flex;
       flex-direction: column;
-      gap: 15px;
+      gap: 16.5px;
     }
 
     .section-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 9px;
+      margin-bottom: 10px;
     }
 
     .section-title {
-      font-size: 13.2px;
+      font-size: 14.5px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.8px;
@@ -156,27 +158,29 @@
       background: transparent;
       border: none;
       color: var(--accent);
-      font-size: 13.2px;
+      font-size: 14.5px;
       font-weight: 600;
       cursor: pointer;
-      padding: 4px 7px;
+      padding: 5.5px 8px;
+      min-height: 36px;
     }
 
     .list {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 7.7px;
     }
 
     .item {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 13px 15px;
+      border-radius: 12px;
+      padding: 14.3px 16.5px;
+      min-height: 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 13px;
+      gap: 14.3px;
       cursor: pointer;
     }
 
@@ -191,7 +195,7 @@
     }
 
     .item-name {
-      font-size: 15.4px;
+      font-size: 16.9px;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
@@ -199,34 +203,34 @@
     }
 
     .item-sub {
-      font-size: 13.2px;
+      font-size: 14.5px;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 2.5px;
     }
 
     .badge {
-      font-size: 13.2px;
+      font-size: 14.5px;
       color: var(--muted);
       flex-shrink: 0;
     }
 
     .empty {
       color: var(--muted);
-      font-size: 14.3px;
-      padding: 20px 4px;
+      font-size: 15.7px;
+      padding: 22px 4.4px;
     }
 
-    /* 5-Band Equalizer Drawer */
+    /* Vertical 5-Band Equalizer Drawer */
     .eq-panel {
       position: fixed;
-      left: 11px;
-      right: 11px;
-      bottom: calc(194px + var(--safe-bottom));
+      left: 12px;
+      right: 12px;
+      bottom: calc(214px + var(--safe-bottom));
       z-index: 25;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 13px;
+      border-radius: 14px;
+      padding: 14.3px;
       display: none;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
     }
@@ -239,11 +243,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 11px;
+      margin-bottom: 12px;
     }
 
     .eq-title {
-      font-size: 13.2px;
+      font-size: 14.5px;
       font-weight: 700;
       letter-spacing: 0.7px;
       text-transform: uppercase;
@@ -254,25 +258,27 @@
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 8px;
+      align-items: center;
     }
 
     .eq-band {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 8px;
       min-width: 0;
     }
 
     .eq-label {
-      font-size: 12.1px;
+      font-size: 13.3px;
       color: var(--muted);
       font-weight: 600;
       white-space: nowrap;
     }
 
     .eq-val {
-      font-size: 12.1px;
+      font-size: 13.3px;
       color: var(--text);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -285,28 +291,59 @@
       cursor: pointer;
     }
 
-    input[type="range"].seek-slider,
-    input[type="range"].eq-slider {
+    input[type="range"].seek-slider {
       width: 100%;
-      height: 24px;
+      height: 28px;
     }
 
-    input[type="range"].seek-slider::-webkit-slider-runnable-track,
-    input[type="range"].eq-slider::-webkit-slider-runnable-track {
-      height: 4.4px;
+    input[type="range"].seek-slider::-webkit-slider-runnable-track {
+      height: 5px;
       border-radius: 999px;
       background: #2b2b36;
     }
 
-    input[type="range"].seek-slider::-webkit-slider-thumb,
-    input[type="range"].eq-slider::-webkit-slider-thumb {
+    input[type="range"].seek-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 15.4px;
-      height: 15.4px;
+      width: 17.6px;
+      height: 17.6px;
       border-radius: 50%;
       background: var(--accent);
-      margin-top: -5.5px;
+      margin-top: -6.3px;
+    }
+
+    /* Vertical slider styling */
+    .v-slider-wrap {
+      height: 132px;
+      width: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    input[type="range"].eq-vertical {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 34px;
+      height: 126px;
+      margin: 0;
+    }
+
+    input[type="range"].eq-vertical::-webkit-slider-runnable-track {
+      width: 5px;
+      height: 100%;
+      border-radius: 999px;
+      background: #2b2b36;
+    }
+
+    input[type="range"].eq-vertical::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17.6px;
+      height: 17.6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-left: -6.3px;
     }
 
     /* Bottom Docked Player */
@@ -318,17 +355,17 @@
       z-index: 30;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 11px 15px calc(11px + var(--safe-bottom));
+      padding: 12.1px 16.5px calc(12.1px + var(--safe-bottom));
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
     }
 
     .player-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 11px;
+      gap: 12.1px;
     }
 
     .now-playing {
@@ -337,7 +374,7 @@
     }
 
     .now-title {
-      font-size: 14.85px;
+      font-size: 16.3px;
       font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
@@ -345,7 +382,7 @@
     }
 
     .now-folder {
-      font-size: 12.1px;
+      font-size: 13.3px;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
@@ -355,14 +392,14 @@
     .seek-row {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
     }
 
     .time-text {
-      font-size: 12.1px;
+      font-size: 13.3px;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
-      min-width: 40px;
+      min-width: 44px;
     }
 
     .time-text.right {
@@ -373,24 +410,24 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 9px;
+      gap: 10px;
     }
 
     .controls {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 7.7px;
       flex-shrink: 0;
     }
 
     .icon-btn {
-      width: 40px;
-      height: 37px;
+      width: 44px;
+      height: 41px;
       padding: 0;
     }
 
     .mode-tag {
-      font-size: 11px;
+      font-size: 12.1px;
       font-weight: 700;
       margin-left: 2px;
     }
@@ -439,27 +476,37 @@
     <div class="eq-bands">
       <div class="eq-band">
         <span class="eq-label">60Hz</span>
-        <input id="eqBand0" class="eq-slider" type="range" min="-12" max="12" step="1" value="0" />
+        <div class="v-slider-wrap">
+          <input id="eqBand0" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="60Hz" />
+        </div>
         <span id="eqVal0" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">230Hz</span>
-        <input id="eqBand1" class="eq-slider" type="range" min="-12" max="12" step="1" value="0" />
+        <div class="v-slider-wrap">
+          <input id="eqBand1" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="230Hz" />
+        </div>
         <span id="eqVal1" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">910Hz</span>
-        <input id="eqBand2" class="eq-slider" type="range" min="-12" max="12" step="1" value="0" />
+        <div class="v-slider-wrap">
+          <input id="eqBand2" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="910Hz" />
+        </div>
         <span id="eqVal2" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">3.6kHz</span>
-        <input id="eqBand3" class="eq-slider" type="range" min="-12" max="12" step="1" value="0" />
+        <div class="v-slider-wrap">
+          <input id="eqBand3" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="3.6kHz" />
+        </div>
         <span id="eqVal3" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">14kHz</span>
-        <input id="eqBand4" class="eq-slider" type="range" min="-12" max="12" step="1" value="0" />
+        <div class="v-slider-wrap">
+          <input id="eqBand4" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="14kHz" />
+        </div>
         <span id="eqVal4" class="eq-val">0 dB</span>
       </div>
     </div>
@@ -472,7 +519,7 @@
         <div id="nowFolder" class="now-folder">Select a folder or song</div>
       </div>
       <button id="eqBtn" class="btn icon-btn" type="button" title="Equalizer" aria-label="Equalizer">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <line x1="4" y1="21" x2="4" y2="14"></line>
           <line x1="4" y1="10" x2="4" y2="3"></line>
           <line x1="12" y1="21" x2="12" y2="12"></line>
@@ -495,7 +542,7 @@
     <div class="controls-row">
       <div class="controls">
         <button id="shuffleBtn" class="btn icon-btn" type="button" title="Shuffle" aria-label="Shuffle">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="16 3 21 3 21 8"></polyline>
             <line x1="4" y1="20" x2="21" y2="3"></line>
             <polyline points="21 16 21 21 16 21"></polyline>
@@ -503,8 +550,8 @@
             <line x1="4" y1="4" x2="9" y2="9"></line>
           </svg>
         </button>
-        <button id="loopBtn" class="btn" type="button" title="Loop" aria-label="Loop" style="padding: 8px 10px;">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="loopBtn" class="btn" type="button" title="Loop" aria-label="Loop" style="padding: 9px 11px; min-height: 41px;">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="17 1 21 5 17 9"></polyline>
             <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
             <polyline points="7 23 3 19 7 15"></polyline>
