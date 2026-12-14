@@ -101,16 +101,13 @@ jobs:
                           f"{{{ns}}}name": service_name,
                           f"{{{ns}}}exported": "false",
                           f"{{{ns}}}foregroundServiceType": "mediaPlayback",
+                          f"{{{ns}}}stopWithTask": "true",
                       },
                   )
                   svc.tail = "\n    "
 
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           EOF
-
-          echo "--- Updated AndroidManifest.xml ---"
-          cat android/app/src/main/AndroidManifest.xml
-          echo "-----------------------------------"
 
           JAVA_DIR="android/app/src/main/java/com/example/serialmusicplayer"
           mkdir -p "$JAVA_DIR"
@@ -189,6 +186,13 @@ jobs:
               }
 
               return START_STICKY;
+            }
+
+            @Override
+            public void onTaskRemoved(Intent rootIntent) {
+              super.onTaskRemoved(rootIntent);
+              stopForeground(true);
+              stopSelf();
             }
 
             private void ensureChannel() {
