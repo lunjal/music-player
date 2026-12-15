@@ -569,35 +569,35 @@
       <div class="eq-band">
         <span class="eq-label">60Hz</span>
         <div class="v-slider-wrap">
-          <input id="eqBand0" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="60Hz" />
+          <input id="eqBand0" class="eq-vertical" type="range" min="-15" max="15" step="1" value="0" aria-label="60Hz" />
         </div>
         <span id="eqVal0" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">230Hz</span>
         <div class="v-slider-wrap">
-          <input id="eqBand1" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="230Hz" />
+          <input id="eqBand1" class="eq-vertical" type="range" min="-15" max="15" step="1" value="0" aria-label="230Hz" />
         </div>
         <span id="eqVal1" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">910Hz</span>
         <div class="v-slider-wrap">
-          <input id="eqBand2" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="910Hz" />
+          <input id="eqBand2" class="eq-vertical" type="range" min="-15" max="15" step="1" value="0" aria-label="910Hz" />
         </div>
         <span id="eqVal2" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">3.6kHz</span>
         <div class="v-slider-wrap">
-          <input id="eqBand3" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="3.6kHz" />
+          <input id="eqBand3" class="eq-vertical" type="range" min="-15" max="15" step="1" value="0" aria-label="3.6kHz" />
         </div>
         <span id="eqVal3" class="eq-val">0 dB</span>
       </div>
       <div class="eq-band">
         <span class="eq-label">14kHz</span>
         <div class="v-slider-wrap">
-          <input id="eqBand4" class="eq-vertical" type="range" min="-12" max="12" step="1" value="0" aria-label="14kHz" />
+          <input id="eqBand4" class="eq-vertical" type="range" min="-15" max="15" step="1" value="0" aria-label="14kHz" />
         </div>
         <span id="eqVal4" class="eq-val">0 dB</span>
       </div>
@@ -697,12 +697,13 @@
     const eqPanel = document.getElementById("eqPanel");
     const eqResetBtn = document.getElementById("eqResetBtn");
 
+    // Punchy wide-band EQ curve (+/-15 dB range + broader Q for stronger bass and crisp highs)
     const EQ_CONFIG = [
-      { freq: 60, type: "lowshelf", q: 1.0 },
-      { freq: 230, type: "peaking", q: 1.0 },
-      { freq: 910, type: "peaking", q: 1.0 },
-      { freq: 3600, type: "peaking", q: 1.0 },
-      { freq: 14000, type: "highshelf", q: 1.0 }
+      { freq: 85, type: "lowshelf", q: 0.7 },
+      { freq: 230, type: "peaking", q: 0.65 },
+      { freq: 910, type: "peaking", q: 0.7 },
+      { freq: 3600, type: "peaking", q: 0.65 },
+      { freq: 11500, type: "highshelf", q: 0.7 }
     ];
 
     const eqSliders = EQ_CONFIG.map((_, i) => document.getElementById("eqBand" + i));
@@ -727,6 +728,8 @@
 
     let audioCtx = null;
     let eqFilters = [];
+    let eqBoostGain = null;
+    let eqLimiter = null;
     let eqConnected = false;
     let nativeActionListenerAttached = false;
 
@@ -827,7 +830,7 @@
       if (Array.isArray(parsed.eqGains)) {
         eqSliders.forEach((slider, idx) => {
           if (typeof parsed.eqGains[idx] === "number") {
-            slider.value = String(Math.max(-12, Math.min(12, parsed.eqGains[idx])));
+            slider.value = String(Math.max(-15, Math.min(15, parsed.eqGains[idx])));
             restoredAny = true;
           }
         });
@@ -1033,6 +1036,18 @@
       } catch (_) {}
     }
 
+    function computeDynamicMakeupGain() {
+      // Adds extra punch when any band is boosted while keeping 0 dB flat
+      let maxPositive = 0;
+      eqSliders.forEach((s) => {
+        const val = Number(s.value) || 0;
+        if (val > maxPositive) maxPositive = val;
+      });
+      if (maxPositive <= 0) return 1.0;
+      const boostDb = Math.min(4.5, maxPositive * 0.3);
+      return Math.pow(10, boostDb / 20);
+    }
+
     function initEqualizer() {
       if (eqConnected) return;
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -1049,15 +1064,27 @@
           if (cfg.type === "peaking") {
             filter.Q.value = cfg.q;
           }
-          filter.gain.value = Number(eqSliders[idx].value);
+          filter.gain.value = Number(eqSliders[idx].value) * 1.15;
           return filter;
         });
+
+        eqBoostGain = audioCtx.createGain();
+        eqBoostGain.gain.value = computeDynamicMakeupGain();
+
+        eqLimiter = audioCtx.createDynamicsCompressor();
+        eqLimiter.threshold.value = -3.0;
+        eqLimiter.knee.value = 6.0;
+        eqLimiter.ratio.value = 12.0;
+        eqLimiter.attack.value = 0.002;
+        eqLimiter.release.value = 0.08;
 
         source.connect(eqFilters[0]);
         for (let i = 0; i < eqFilters.length - 1; i++) {
           eqFilters[i].connect(eqFilters[i + 1]);
         }
-        eqFilters[eqFilters.length - 1].connect(audioCtx.destination);
+        eqFilters[eqFilters.length - 1].connect(eqBoostGain);
+        eqBoostGain.connect(eqLimiter);
+        eqLimiter.connect(audioCtx.destination);
         eqConnected = true;
       } catch (_) {}
     }
@@ -1067,9 +1094,12 @@
         const val = Number(eqSliders[idx].value);
         eqVals[idx].textContent = (val > 0 ? "+" : "") + val + " dB";
         if (eqFilters[idx]) {
-          eqFilters[idx].gain.value = val;
+          eqFilters[idx].gain.value = val * 1.15;
         }
       });
+      if (eqBoostGain) {
+        eqBoostGain.gain.value = computeDynamicMakeupGain();
+      }
       if (shouldSave) {
         savePlayerState();
       }
